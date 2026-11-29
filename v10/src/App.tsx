@@ -128,7 +128,7 @@ export default function App() {
     ].slice(0,12);
   },[query,data]);
 
-  const openAdd = (kind:'task'|'project'|'entry'|'page'|'habit'|'tracker')=>setModal(kind);
+  const openAdd = (kind:'task'|'project'|'entry'|'page'|'habit'|'tracker'|'goal')=>setModal(kind);
   const title = active==='Mission Control'?'Mission Control':active;
   const subtitle = active==='Mission Control'?'A clear view of what matters today.':active==='Missions'?'Turn intention into action.':active==='Knowledge'?'Your connected library of thoughts and information.':'Your workspace, organized around the way you work.';
 
