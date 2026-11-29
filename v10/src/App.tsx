@@ -5,7 +5,7 @@ import {
   Download, FileText, Flag, FolderKanban, Goal, Grid2X2, Home, Inbox,
   LayoutDashboard, ListTodo, Menu, MoreHorizontal, Plus, Search, Settings,
   Sparkles, Target, Trash2, TrendingUp, Upload, X, Zap, BookMarked, Clock3,
-  PanelLeftClose, Moon, Sun, Filter, Hash, NotebookPen, Layers3, CircleHelp,
+  PanelLeftClose, Moon, Sun, Filter, Hash, NotebookPen, Layers3, CircleHelp, SlidersHorizontal,
   Star, Link2, Heading2, List, ListOrdered, Quote, Code2, ChevronUp, FilePlus2
 } from 'lucide-react';
 
