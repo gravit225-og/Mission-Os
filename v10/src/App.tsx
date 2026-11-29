@@ -91,7 +91,18 @@ export default function App() {
     if(!name.trim()) return;
     update(d=>({...d,habits:[{id:uid(),name:name.trim(),frequency,doneDates:[]},...d.habits]})); setModal(null); setToast('Habit added');
   };
-  const addGoal = (title:string,description:string,targetDate:string) => {\n    if(!title.trim()) return;\n    update(d=>({...d,goals:[{id:uid(),title:title.trim(),description,targetDate,status:'Active',milestones:[],created:today()},...d.goals]})); setModal(null); setToast('Goal created');\n  };\n  const addGoalMilestone = (goalId:string,title:string) => {\n    if(!title.trim()) return;\n    update(d=>({...d,goals:d.goals.map(g=>g.id===goalId?{...g,milestones:[...g.milestones,{id:uid(),title:title.trim(),done:false}]}:g)}));\n  };\n  const toggleGoalMilestone = (goalId:string,milestoneId:string) => update(d=>({...d,goals:d.goals.map(g=>g.id===goalId?{...g,milestones:g.milestones.map(m=>m.id===milestoneId?{...m,done:!m.done}:m)}:g)}));\n  const updateGoalStatus = (goalId:string,status:Goal['status']) => update(d=>({...d,goals:d.goals.map(g=>g.id===goalId?{...g,status}:g)}));\n  const deleteGoal = (goalId:string) => update(d=>({...d,goals:d.goals.filter(g=>g.id!==goalId)}));\n  const addTracker = (name:string,unit:string,target:number) => {
+  const addGoal = (title:string,description:string,targetDate:string) => {
+    if(!title.trim()) return;
+    update(d=>({...d,goals:[{id:uid(),title:title.trim(),description,targetDate,status:'Active',milestones:[],created:today()},...d.goals]})); setModal(null); setToast('Goal created');
+  };
+  const addGoalMilestone = (goalId:string,title:string) => {
+    if(!title.trim()) return;
+    update(d=>({...d,goals:d.goals.map(g=>g.id===goalId?{...g,milestones:[...g.milestones,{id:uid(),title:title.trim(),done:false}]}:g)}));
+  };
+  const toggleGoalMilestone = (goalId:string,milestoneId:string) => update(d=>({...d,goals:d.goals.map(g=>g.id===goalId?{...g,milestones:g.milestones.map(m=>m.id===milestoneId?{...m,done:!m.done}:m)}:g)}));
+  const updateGoalStatus = (goalId:string,status:Goal['status']) => update(d=>({...d,goals:d.goals.map(g=>g.id===goalId?{...g,status}:g)}));
+  const deleteGoal = (goalId:string) => update(d=>({...d,goals:d.goals.filter(g=>g.id!==goalId)}));
+  const addTracker = (name:string,unit:string,target:number) => {
     if(!name.trim()) return;
     update(d=>({...d,trackers:[{id:uid(),name:name.trim(),unit,target,entries:[]},...d.trackers]})); setModal(null); setToast('Tracker created');
   };
