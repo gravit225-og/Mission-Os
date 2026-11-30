@@ -127,8 +127,47 @@ export default function App() {
   };
   const importData = async (file?:File) => {
     if(!file) return;
-    try { const parsed=JSON.parse(await file.text()); const incoming=parsed.data??parsed; if(!Array.isArray(incoming.tasks)||!Array.isArray(incoming.pages)) throw new Error('Invalid backup'); if(!confirm('Replace your current workspace with this backup? Export your current data first if you need it.')) return; setData({...empty,...incoming}); setToast('Backup restored'); }
-    catch { setToast('That backup file could not be read'); }
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid backup envelope');
+      if (parsed.format && parsed.format !== 'mission-os-backup') throw new Error('Unrecognized backup format');
+      if (parsed.version !== undefined && parsed.version !== 1) throw new Error('Unsupported backup version');
+      const incoming = parsed.data ?? parsed;
+      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) throw new Error('Invalid workspace payload');
+      const arrayKeys = ['tasks','projects','goals','entries','pages','habits','trackers','databases'] as const;
+      for (const key of arrayKeys) {
+        if (incoming[key] !== undefined && !Array.isArray(incoming[key])) throw new Error('Invalid workspace collection: ' + key);
+      }
+      if (!Array.isArray(incoming.tasks) || !Array.isArray(incoming.pages)) throw new Error('Required workspace collections are missing');
+      const normalized: State = {
+        ...empty,
+        ...incoming,
+        tasks: incoming.tasks,
+        projects: incoming.projects ?? [],
+        goals: incoming.goals ?? [],
+        entries: incoming.entries ?? [],
+        pages: incoming.pages.map((page: Page) => ({
+          ...page,
+          blocks: Array.isArray(page.blocks) && page.blocks.length ? page.blocks : [{ id: uid(), type: 'paragraph' as BlockType, text: page.content || '' }],
+          parentId: page.parentId ?? null,
+          linkedPageIds: Array.isArray(page.linkedPageIds) ? page.linkedPageIds : [],
+        })),
+        habits: incoming.habits ?? [],
+        trackers: incoming.trackers ?? [],
+        databases: (incoming.databases ?? []).map((database: Database) => ({
+          ...database,
+          records: Array.isArray(database.records) ? database.records : [],
+          savedViews: Array.isArray(database.savedViews) ? database.savedViews : [],
+          properties: Array.isArray(database.properties) ? database.properties.map(property => ({ ...property, options: Array.isArray(property.options) ? property.options : [] })) : [],
+        })),
+        xp: Number.isFinite(incoming.xp) ? incoming.xp : 0,
+      };
+      if (!confirm('Replace your current workspace with this backup? Export your current data first if you need it.')) return;
+      setData(normalized);
+      setToast('Backup restored');
+    } catch {
+      setToast('That backup file is invalid or unsupported. Your current workspace was not changed.');
+    }
     if(importRef.current) importRef.current.value='';
   };
   const searchResults = useMemo(()=>{
