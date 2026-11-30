@@ -61,7 +61,9 @@ export default function CloudSettings({ data, onReplace }: CloudSettingsProps) {
         if (cancelled) return;
         if (error) setMessage(error.message);
         setCloudExists(Boolean(row));
-        setLastUpdated(row?.updated_at ?? null);
+        // Observing a remote timestamp is not the same as downloading/acknowledging it.
+        // Keep the sync baseline empty until the user explicitly downloads the cloud copy.
+        setLastUpdated(null);
         setRemoteChanged(false);
       });
     return () => { cancelled = true; };
@@ -189,7 +191,7 @@ export default function CloudSettings({ data, onReplace }: CloudSettingsProps) {
       </div>
     </form> : <>
       <p>Signed in as <b>{session.user.email}</b>. Realtime checks only announce remote changes; they never replace local records automatically.</p>
-      <div className="cloud-status"><i/>{remoteChanged ? 'Newer cloud version detected' : cloudExists ? 'Cloud version is up to date with this device baseline' : 'No cloud copy yet'}</div>
+      <div className="cloud-status"><i/>{remoteChanged ? 'Newer cloud version detected' : cloudExists && !lastUpdated ? 'Cloud copy exists · download it before first upload' : cloudExists ? 'Cloud version matches this device baseline' : 'No cloud copy yet'}</div>
       {lastUpdated && <small className="cloud-updated">Last downloaded / acknowledged cloud version: {new Date(lastUpdated).toLocaleString()}</small>}
       {remoteChanged && <p className="cloud-message" role="alert">A different device may have changed the cloud workspace. Download it to review. Local data is untouched.</p>}
       <div className="cloud-actions">
