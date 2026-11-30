@@ -1,4 +1,4 @@
-name: Mission OS V10 build
+name: Mission OS V10 build and tests
 on:
   push:
     branches: [ "v10/phase-1-foundation" ]
@@ -10,7 +10,7 @@ on:
       - "v10/**"
       - ".github/workflows/mission-os-v10.yml"
 jobs:
-  build:
+  quality:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -20,5 +20,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: v10/package-lock.json
       - run: npm install
-      - run: npm run build
+      - name: Run automated storage tests
+        run: npm test
+      - name: TypeScript and production build
+        run: npm run build
