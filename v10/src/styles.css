@@ -126,3 +126,21 @@
 .db-table td select[multiple]{min-width:130px;min-height:58px;max-width:200px;background:#151619;border:1px solid var(--line);border-radius:6px;padding:5px;color:var(--text);font-size:10px}
 .db-toolbar .secondary-btn{white-space:nowrap;padding:7px 9px;font-size:9px}
 @media(max-width:760px){.db-csv-panel{align-items:flex-start;flex-direction:column}.db-toolbar .secondary-btn{flex:1}}
+
+
+/* Cloud workspace settings */
+.cloud-card{padding:20px;margin:20px 0;display:grid;gap:12px}
+.cloud-card h3{font-size:17px;margin:0;color:var(--text)}
+.cloud-card p{font-size:11px;line-height:1.7;color:var(--muted);margin:0}
+.cloud-card code{font-size:10px;color:#c6b69b;overflow-wrap:anywhere}
+.cloud-auth-form{display:grid;gap:12px;max-width:440px}
+.cloud-auth-form label{display:grid;gap:6px;color:var(--muted);font-size:10px}
+.cloud-auth-form input{width:100%;background:#17181b;border:1px solid var(--line);border-radius:7px;padding:10px;color:var(--text);font:inherit}
+.cloud-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.cloud-actions button:disabled{opacity:.5;cursor:not-allowed}
+.cloud-status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:10px}
+.cloud-status i{width:7px;height:7px;border-radius:50%;background:#83a89a;display:inline-block}
+.cloud-updated{font-size:10px;color:var(--muted)}
+.cloud-message{padding:10px 12px;border-radius:7px;background:#20231f;color:#c3d5bf!important}
+.cloud-footnote{padding-top:10px;border-top:1px solid var(--line);font-size:10px!important}
+@media(max-width:600px){.cloud-card{padding:14px}.cloud-actions{align-items:stretch}.cloud-actions button{flex:1}}
