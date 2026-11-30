@@ -114,3 +114,15 @@
 .db-form-actions{display:flex;justify-content:flex-end;gap:8px}
 .db-empty{min-height:280px;display:grid;place-items:center}
 @media(max-width:760px){.database-layout{grid-template-columns:1fr}.database-sidebar{min-height:0}.db-workspace{padding:13px}.db-toolbar{gap:6px}.db-sort{max-width:130px}.db-bottom-actions>span{margin-left:0;width:100%}.db-property-form>*{max-width:none!important;flex:1}.db-board-column{flex-basis:185px}}
+
+
+/* Database studio upgrade: linked records, saved views and CSV */
+.db-csv-panel{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;margin:12px 0;background:#151619;border:1px solid var(--line);border-radius:9px}
+.db-csv-panel label{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:10px}
+.db-csv-panel input{max-width:220px;font-size:10px;color:var(--text)}
+.db-csv-panel span,.db-csv-panel p{font-size:10px;color:var(--muted)}
+.db-csv-panel p{color:#e4a59a}
+.db-rollup-value{display:inline-flex;min-width:30px;justify-content:center;padding:5px 8px;background:#25282b;border-radius:6px;color:#b7c9b5;font-size:10px}
+.db-table td select[multiple]{min-width:130px;min-height:58px;max-width:200px;background:#151619;border:1px solid var(--line);border-radius:6px;padding:5px;color:var(--text);font-size:10px}
+.db-toolbar .secondary-btn{white-space:nowrap;padding:7px 9px;font-size:9px}
+@media(max-width:760px){.db-csv-panel{align-items:flex-start;flex-direction:column}.db-toolbar .secondary-btn{flex:1}}
