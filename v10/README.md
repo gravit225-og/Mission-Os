@@ -31,11 +31,11 @@ npm run preview
 - Global search across missions, projects, journal and pages
 - JSON export and validated restore flow
 - Responsive desktop/mobile navigation
-- Local browser persistence using localStorage
+- IndexedDB-first local persistence with one-time localStorage migration, best-effort recovery mirror and fallback
 
 ## Deliberate limitations
 
-This is the first V10 engineering slice, not the complete V10 product. Data is stored in this browser's localStorage. It is not an authenticated private cloud workspace. There is no multi-device sync, Supabase backend, encrypted storage, MCP integration, full block editor, custom database builder, advanced goal engine, or production PWA/offline sync yet.
+This is an incremental V10 engineering foundation, not the complete V10 product. Workspace data is stored in this browser using IndexedDB, with a legacy localStorage migration and best-effort localStorage recovery mirror. It is not an authenticated private cloud workspace. There is no multi-device sync, Supabase backend, encrypted storage, MCP integration or production-grade offline conflict resolution.
 
 Do not store sensitive personal information in this prototype. Export backups regularly and keep them somewhere private.
 
@@ -43,9 +43,9 @@ Do not store sensitive personal information in this prototype. Export backups re
 
 The next slices should introduce:
 1. Domain/data-access separation and migration-safe storage.
-2. IndexedDB for durable local records and offline capture.
-3. A real block editor with versioned structured JSON.
-4. Goal/milestone models and custom database schemas.
+2. IndexedDB for durable local records and offline capture. (Initial adapter now implemented.)
+3. A richer block editor with versioned structured JSON.
+4. Goal/milestone models and custom database schemas. (Initial versions implemented.)
 5. Authenticated PostgreSQL backend with tested RLS and explicit sync conflict handling.
 6. PWA installability and tested recovery workflows.
 
