@@ -1,0 +1,82 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadWorkspace, saveWorkspace } from '../src/lib/storage';
+
+const DB_NAME = 'mission-os-local';
+const STORE = 'workspace';
+
+function readLegacy(key: string) {
+  const raw = localStorage.getItem(key);
+  return raw ? JSON.parse(raw) : { tasks: [], pages: [], source: 'empty' };
+}
+
+async function readIndexedDb(key: string): Promise<unknown> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('Mission OS local workspace storage', () => {
+  it('migrates legacy localStorage data into IndexedDB without deleting the legacy copy', async () => {
+    const legacy = { tasks: [{ id: 't1', title: 'Legacy task' }], pages: [], source: 'legacy' };
+    localStorage.setItem('workspace', JSON.stringify(legacy));
+
+    const result = await loadWorkspace('workspace', () => readLegacy('workspace'));
+
+    expect(result.mode).toBe('indexeddb');
+    expect(result.value).toEqual(legacy);
+    expect(await readIndexedDb('workspace')).toEqual(legacy);
+    expect(JSON.parse(localStorage.getItem('workspace')!)).toEqual(legacy);
+  });
+
+  it('prefers the IndexedDB copy when both stores contain data', async () => {
+    const legacy = { tasks: [], pages: [], source: 'old' };
+    const current = { tasks: [{ id: 'new' }], pages: [], source: 'indexeddb' };
+    localStorage.setItem('workspace', JSON.stringify(legacy));
+    await saveWorkspace('workspace', current);
+
+    const result = await loadWorkspace('workspace', () => readLegacy('workspace'));
+
+    expect(result.mode).toBe('indexeddb');
+    expect(result.value).toEqual(current);
+  });
+
+  it('round-trips a saved workspace through IndexedDB and maintains a recovery mirror', async () => {
+    const value = { tasks: [{ id: '1' }], pages: [{ id: 'p1' }] };
+
+    await expect(saveWorkspace('workspace', value)).resolves.toBe('indexeddb');
+    expect(await readIndexedDb('workspace')).toEqual(value);
+    expect(JSON.parse(localStorage.getItem('workspace')!)).toEqual(value);
+  });
+
+  it('falls back to localStorage when IndexedDB is unavailable', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const value = { tasks: [{ id: 'fallback' }], pages: [] };
+
+    await expect(saveWorkspace('workspace', value)).resolves.toBe('localStorage');
+    expect(JSON.parse(localStorage.getItem('workspace')!)).toEqual(value);
+
+    const result = await loadWorkspace('workspace', () => readLegacy('workspace'));
+    expect(result.mode).toBe('localStorage');
+    expect(result.value).toEqual(value);
+  });
+});
