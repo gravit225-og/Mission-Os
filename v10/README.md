@@ -47,6 +47,12 @@ This protects against silent last-write-wins overwrites, but it does **not** mer
 
 Never put a Supabase `service_role` key in browser code or a `VITE_` variable. Apply and test RLS in the live project before storing personal data. This prototype does not provide end-to-end encryption or a production security audit.
 
+## Installable PWA and offline behavior
+
+The V10 frontend includes a web app manifest, SVG app icon, and a service worker that caches the app shell and same-origin static assets. Navigation falls back to the cached app shell when offline. User records remain in IndexedDB; the service worker does not cache private API responses or attempt to synchronize personal data in the background.
+
+The service worker is registered from the app's relative base path, making the build suitable for subpath hosting such as GitHub Pages. Installability and offline behavior require HTTPS (or localhost) and should be tested on the target browser. Some first-time visits require a successful online load before the shell is cached.
+
 ## Testing status
 
 The TypeScript/Vite build can be verified through GitHub Actions. Browser interaction, two-device conflict tests, live Supabase RLS and Realtime tests must be completed against a configured project before calling cloud sync production-ready.
