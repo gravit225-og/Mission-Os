@@ -68,6 +68,21 @@ export async function loadWorkspace<T>(
   }
 }
 
+async function removeIndexedDbValue(key: string): Promise<void> {
+  const db = await openDatabase();
+  try {
+    const transaction = db.transaction(STORE_NAME, 'readwrite');
+    transaction.objectStore(STORE_NAME).delete(key);
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error || new Error('Could not clear stale local copy.'));
+      transaction.onabort = () => reject(transaction.error || new Error('Could not clear stale local copy.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function saveWorkspace<T>(key: string, value: T): Promise<PersistenceMode> {
   try {
     await writeIndexedDb(key, value);
@@ -79,6 +94,8 @@ export async function saveWorkspace<T>(key: string, value: T): Promise<Persisten
     }
     return 'indexeddb';
   } catch {
+    // Avoid loading an older IndexedDB snapshot if the latest write had to fall back.
+    try { await removeIndexedDbValue(key); } catch { /* Best effort; local fallback still works. */ }
     try {
       localStorage.setItem(key, JSON.stringify(value));
       return 'localStorage';
