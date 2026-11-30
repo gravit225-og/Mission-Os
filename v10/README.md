@@ -32,14 +32,23 @@ npm run preview
 - JSON export and validated restore flow
 - Responsive desktop/mobile navigation
 - IndexedDB-first local persistence with one-time localStorage migration, best-effort recovery mirror and fallback
+- Optional Supabase email/password authentication and per-user private cloud workspace row
+- Manual cloud upload/download with explicit overwrite confirmations
+- Supabase RLS migration and browser-safe publishable-key configuration
 
 ## Deliberate limitations
 
-This is an incremental V10 engineering foundation, not the complete V10 product. Workspace data is stored in this browser using IndexedDB, with a legacy localStorage migration and best-effort localStorage recovery mirror. It is not an authenticated private cloud workspace. There is no multi-device sync, Supabase backend, encrypted storage, MCP integration or production-grade offline conflict resolution.
+This is an incremental V10 engineering foundation, not the complete V10 product. Workspace data is stored in this browser using IndexedDB, with a legacy localStorage migration and best-effort localStorage recovery mirror. It is not an authenticated private cloud workspace. Supabase cloud backup/restore is an optional manual transfer, not automatic multi-device sync. There is no end-to-end encryption, conflict resolution, MCP integration or production-grade offline sync.
 
 Do not store sensitive personal information in this prototype. Export backups regularly and keep them somewhere private.
 
 ## Architecture direction
+
+Cloud setup before use:
+1. Create a Supabase project and run `supabase/migrations/202611300001_private_workspaces.sql` in its SQL Editor.
+2. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the V10 deployment environment. Use only the project's publishable/anon key in the browser, never `service_role`.
+3. Configure email authentication and allowed redirect URLs in Supabase Auth.
+4. Sign in under Settings & data. Cloud upload and download are manual and each requires confirmation; export a JSON backup first.
 
 The next slices should introduce:
 1. Domain/data-access separation and migration-safe storage.
