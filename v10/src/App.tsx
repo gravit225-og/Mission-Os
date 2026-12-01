@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspace, saveWorkspace, type PersistenceMode } from './lib/storage';
+import { extractBackupPayload } from './lib/backup';
 import CloudSettings from './components/CloudSettings';
 import {
   Activity, Archive, ArrowDownUp, ArrowRight, Bell, BookOpen, CalendarDays,
@@ -128,17 +129,7 @@ export default function App() {
   const importData = async (file?:File) => {
     if(!file) return;
     try {
-      const parsed = JSON.parse(await file.text());
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid backup envelope');
-      if (parsed.format && parsed.format !== 'mission-os-backup') throw new Error('Unrecognized backup format');
-      if (parsed.version !== undefined && parsed.version !== 1) throw new Error('Unsupported backup version');
-      const incoming = parsed.data ?? parsed;
-      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) throw new Error('Invalid workspace payload');
-      const arrayKeys = ['tasks','projects','goals','entries','pages','habits','trackers','databases'] as const;
-      for (const key of arrayKeys) {
-        if (incoming[key] !== undefined && !Array.isArray(incoming[key])) throw new Error('Invalid workspace collection: ' + key);
-      }
-      if (!Array.isArray(incoming.tasks) || !Array.isArray(incoming.pages)) throw new Error('Required workspace collections are missing');
+      const incoming = extractBackupPayload(JSON.parse(await file.text())) as Partial<State> & Pick<State, 'tasks' | 'pages'>;
       const normalized: State = {
         ...empty,
         ...incoming,
