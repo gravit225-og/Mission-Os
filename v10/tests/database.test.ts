@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculateRollup, validateDatabaseGraph, type IntegrityDatabase } from '../src/lib/database';
+import { extractBackupPayload } from '../src/lib/backup';
 
 const projects: IntegrityDatabase = {
   id: 'projects',
@@ -84,4 +85,36 @@ describe('database relations and rollups', () => {
   it('accepts a healthy related database graph', () => {
     expect(validateDatabaseGraph([tasks, projects])).toEqual([]);
   });
+
+  it('runs a full relation, rollup, export, restore and deleted-record integrity scenario', () => {
+    const workspace = {
+      tasks: [],
+      pages: [],
+      databases: [tasks, projects],
+    };
+    const exported = JSON.stringify({
+      format: 'mission-os-backup',
+      version: 1,
+      data: workspace,
+    });
+    const restored = extractBackupPayload(JSON.parse(exported));
+    const restoredDatabases = restored.databases as IntegrityDatabase[];
+    const restoredTasks = restoredDatabases.find(database => database.id === 'tasks')!;
+    const restoredProjects = restoredDatabases.find(database => database.id === 'projects')!;
+
+    expect(validateDatabaseGraph(restoredDatabases)).toEqual([]);
+    expect(calculateRollup(restoredTasks, restoredTasks.records[1], restoredTasks.properties[2], restoredDatabases)).toBe(20);
+
+    const afterDelete = restoredDatabases.map(database =>
+      database.id === 'projects'
+        ? { ...database, records: database.records.filter(record => record.id !== 'p1') }
+        : database
+    );
+    expect(validateDatabaseGraph(afterDelete).some(issue =>
+      issue.code === 'dangling-relation-record' &&
+      issue.databaseId === 'tasks' &&
+      issue.recordId === 't1'
+    )).toBe(true);
+  });
+
 });
