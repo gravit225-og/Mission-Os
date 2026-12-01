@@ -152,7 +152,7 @@ export default function App() {
           savedViews: Array.isArray(database.savedViews) ? database.savedViews : [],
           properties: Array.isArray(database.properties) ? database.properties.map(property => ({ ...property, options: Array.isArray(property.options) ? property.options : [] })) : [],
         })),
-        xp: Number.isFinite(incoming.xp) ? incoming.xp : 0,
+        xp: typeof incoming.xp === 'number' && Number.isFinite(incoming.xp) ? incoming.xp : 0,
       };
       if (!confirm('Replace your current workspace with this backup? Export your current data first if you need it.')) return;
       setData(normalized);
