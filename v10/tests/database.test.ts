@@ -4,8 +4,14 @@ import { calculateRollup, validateDatabaseGraph, type IntegrityDatabase } from '
 const projects: IntegrityDatabase = {
   id: 'projects',
   name: 'Projects',
-  properties: [{ id: 'name', name: 'Name', type: 'text' }],
-  records: [{ id: 'p1', values: { name: 'Celestscape' } }, { id: 'p2', values: { name: 'Drawlex' } }],
+  properties: [
+    { id: 'name', name: 'Name', type: 'text' },
+    { id: 'estimate', name: 'Estimate', type: 'number' },
+  ],
+  records: [
+    { id: 'p1', values: { name: 'Celestscape', estimate: 12 } },
+    { id: 'p2', values: { name: 'Drawlex', estimate: 8 } },
+  ],
 };
 const tasks: IntegrityDatabase = {
   id: 'tasks',
@@ -27,19 +33,19 @@ describe('database relations and rollups', () => {
   });
 
   it('sums numeric values from related records', () => {
-    const related: IntegrityDatabase = { ...projects, properties: [{ id: 'amount', name: 'Amount', type: 'number' }], records: [{ id: 'p1', values: { amount: 12 } }, { id: 'p2', values: { amount: 8 } }] };
+    const related: IntegrityDatabase = { ...projects, properties: [{ id: 'estimate', name: 'Estimate', type: 'number' }], records: [{ id: 'p1', values: { estimate: 12 } }, { id: 'p2', values: { estimate: 8 } }] };
     expect(calculateRollup(tasks, tasks.records[1], tasks.properties[2], [tasks, related])).toBe(20);
   });
 
   it('averages numeric values and rounds to two decimal places', () => {
-    const related: IntegrityDatabase = { ...projects, properties: [{ id: 'amount', name: 'Amount', type: 'number' }], records: [{ id: 'p1', values: { amount: 2 } }, { id: 'p2', values: { amount: 3 } }, { id: 'p3', values: { amount: 4 } }] };
+    const related: IntegrityDatabase = { ...projects, properties: [{ id: 'estimate', name: 'Estimate', type: 'number' }], records: [{ id: 'p1', values: { estimate: 2 } }, { id: 'p2', values: { estimate: 3 } }, { id: 'p3', values: { estimate: 4 } }] };
     const record = { id: 't3', values: { project: ['p1', 'p2', 'p3'] } };
-    expect(calculateRollup(tasks, record, { ...tasks.properties[2], rollupTargetPropertyId: 'amount', aggregate: 'average' }, [tasks, related])).toBe(3);
+    expect(calculateRollup(tasks, record, { ...tasks.properties[2], aggregate: 'average' }, [tasks, related])).toBe(3);
   });
 
   it('ignores missing or non-numeric values rather than converting them to zero', () => {
-    const related: IntegrityDatabase = { ...projects, properties: [{ id: 'amount', name: 'Amount', type: 'number' }], records: [{ id: 'p1', values: { amount: 7 } }, { id: 'p2', values: { amount: '' } }] };
-    expect(calculateRollup(tasks, tasks.records[1], { ...tasks.properties[2], rollupTargetPropertyId: 'amount' }, [tasks, related])).toBe(7);
+    const related: IntegrityDatabase = { ...projects, properties: [{ id: 'estimate', name: 'Estimate', type: 'number' }], records: [{ id: 'p1', values: { estimate: 7 } }, { id: 'p2', values: { estimate: '' } }] };
+    expect(calculateRollup(tasks, tasks.records[1], tasks.properties[2], [tasks, related])).toBe(7);
   });
 
   it('returns a clear state for missing relation configuration', () => {
