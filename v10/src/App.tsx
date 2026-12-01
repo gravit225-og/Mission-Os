@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspace, saveWorkspace, type PersistenceMode } from './lib/storage';
 import { extractBackupPayload } from './lib/backup';
+import { calculateRollup } from './lib/database';
 import CloudSettings from './components/CloudSettings';
 import {
   Activity, Archive, ArrowDownUp, ArrowRight, Bell, BookOpen, CalendarDays,
@@ -338,7 +339,7 @@ function DatabaseWorkspace({database,databases,onUpdate,onDelete}:{database:Data
  const setValue=(recordId:string,propertyId:string,value:string|number|boolean|string[])=>patch({records:database.records.map(r=>r.id===recordId?{...r,values:{...r.values,[propertyId]:value}}:r)});
  const removeProperty=(id:string)=>{if(database.properties.length===1){alert('A database must keep at least one property.');return;}if(!confirm('Remove this property and its values from every record?'))return;patch({properties:database.properties.filter(p=>p.id!==id),records:database.records.map(r=>{const values={...r.values};delete values[id];return {...r,values};})});};
  const removeRecord=(id:string)=>patch({records:database.records.filter(r=>r.id!==id)});
- const rollupValue=(record:DbRecord,p:DbProperty)=>{const relation=database.properties.find(x=>x.id===p.relationPropertyId);if(!relation)return 'Configure relation';const target=databases.find(d=>d.id===relation.relationDatabaseId);if(!target)return 'Missing database';const ids=record.values[relation.id];const related=target.records.filter(r=>Array.isArray(ids)&&ids.includes(r.id));if(p.aggregate==='count')return related.length;const values=related.map(r=>Number(r.values[p.rollupTargetPropertyId||''])).filter(Number.isFinite);if(p.aggregate==='sum')return values.reduce((a,b)=>a+b,0);return values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length*100)/100:0;};
+ const rollupValue=(record:DbRecord,p:DbProperty)=>calculateRollup(database,record,p,databases);
  const filtered=database.records.filter(r=>database.properties.some(p=>String(p.type==='rollup'?rollupValue(r,p):r.values[p.id]??'').toLowerCase().includes(filter.toLowerCase())));
  const sorted=[...filtered].sort((a,b)=>{if(!sortId)return 0;const av=a.values[sortId]??'',bv=b.values[sortId]??'';const result=typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv));return sortDirection==='asc'?result:-result;});
  const boardProperty=database.properties.find(p=>p.type==='select');
