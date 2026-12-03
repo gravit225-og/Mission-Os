@@ -119,3 +119,44 @@ test('reopens the app shell after the network is disconnected', async ({ page, c
   await expect(page.getByRole('heading', { name: 'Mission Control' })).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('Saved locally')).toBeVisible();
 });
+
+test('restores a JSON backup and persists the restored workspace', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+  const backup = {
+    format: 'mission-os-backup',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: {
+      tasks: [{
+        id: 'e2e-restored-mission',
+        title: 'E2E restored backup mission',
+        notes: 'Restored from a test backup.',
+        status: 'Inbox',
+        priority: 'High',
+        due: '',
+        projectId: '',
+        created: new Date().toISOString(),
+      }],
+      pages: [],
+    },
+  };
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'mission-os-test-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await expect(page.getByText('Backup restored')).toBeVisible();
+  await waitForWorkspaceReady(page);
+
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+  await expect(page.locator('.mission-list-main').getByText('E2E restored backup mission', { exact: true })).toBeVisible();
+});
