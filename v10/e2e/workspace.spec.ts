@@ -1,9 +1,12 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-async function openJournal(page: import('@playwright/test').Page) {
-  if (await page.getByRole('button', { name: 'Open navigation' }).isVisible().catch(() => false)) {
-    await page.getByRole('button', { name: 'Open navigation' }).click();
-  }
+async function openNavigation(page: Page) {
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (await menu.isVisible().catch(() => false)) await menu.click();
+}
+
+async function openJournal(page: Page) {
+  await openNavigation(page);
   await page.getByRole('complementary').getByRole('button', { name: 'Journal' }).click();
 }
 
@@ -14,8 +17,10 @@ test('creates a mission and keeps it after reload', async ({ page }) => {
   await page.getByLabel('Name').fill('E2E mission persistence check');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E mission persistence check' })).toBeVisible();
+  await expect(page.getByText('Saved locally')).toBeVisible();
 
   await page.reload();
+  await openNavigation(page);
   await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
   await expect(page.getByRole('heading', { name: 'E2E mission persistence check' })).toBeVisible();
 });
@@ -29,6 +34,7 @@ test('captures a journal entry and keeps it after reload', async ({ page }) => {
   await page.getByLabel('Your thoughts').fill('A browser test verified journal capture.');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E journal persistence check' })).toBeVisible();
+  await expect(page.getByText('Saved locally')).toBeVisible();
 
   await page.reload();
   await openJournal(page);
