@@ -23,14 +23,14 @@ test('creates a mission and keeps it after reload', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'New mission' })).toBeVisible();
   await page.getByLabel('Name').fill('E2E mission persistence check');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page.getByText('E2E mission persistence check', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'E2E mission persistence check' })).toBeVisible();
   await waitForWorkspaceReady(page);
 
   await page.reload();
   await waitForWorkspaceReady(page);
   await openNavigation(page);
   await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
-  await expect(page.getByText('E2E mission persistence check', { exact: true })).toBeVisible();
+  await expect(page.locator('.mission-list-main').getByText('E2E mission persistence check', { exact: true })).toBeVisible();
 });
 
 test('captures a journal entry and keeps it after reload', async ({ page }) => {
