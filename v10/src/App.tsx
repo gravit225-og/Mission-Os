@@ -58,6 +58,7 @@ export default function App() {
   const [data,setData] = useState<State>(load);
   const [storageReady,setStorageReady] = useState(false);
   const [storageMode,setStorageMode] = useState<PersistenceMode>('localStorage');
+  const [persistenceStatus,setPersistenceStatus] = useState<'loading'|'saving'|'saved'|'error'>('loading');
   const [active,setActive] = useState('Mission Control');
   const [mobileOpen,setMobileOpen] = useState(false);
   const [query,setQuery] = useState('');
@@ -69,7 +70,7 @@ export default function App() {
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(()=>{let cancelled=false;loadWorkspace<State>(KEY,load).then(result=>{if(cancelled)return;setData(result.value);setStorageMode(result.mode);setStorageReady(true);});return()=>{cancelled=true;};},[]);
-  useEffect(()=>{if(!storageReady)return;const timer=window.setTimeout(()=>{saveWorkspace(KEY,data).then(mode=>setStorageMode(mode)).catch(()=>setToast('Storage is full. Export a backup before continuing.'));},180);return()=>window.clearTimeout(timer);},[data,storageReady]);
+  useEffect(()=>{if(!storageReady)return;let cancelled=false;setPersistenceStatus('saving');saveWorkspace(KEY,data).then(mode=>{if(cancelled)return;setStorageMode(mode);setPersistenceStatus('saved');}).catch(()=>{if(cancelled)return;setPersistenceStatus('error');setToast('Storage is full. Export a backup before continuing.');});return()=>{cancelled=true;};},[data,storageReady]);
   useEffect(()=>{ if(!toast) return; const t=window.setTimeout(()=>setToast(''),2600); return ()=>window.clearTimeout(t); },[toast]);
 
   const update = (fn:(d:State)=>State) => setData(d=>fn(d));
@@ -184,7 +185,7 @@ export default function App() {
       <div className="nav-scroll">
         {['COMMAND','PERSONAL','SYSTEM'].map(group=><div className="nav-group" key={group}><div className="nav-label">{group}</div>{nav.filter(n=>n.group===group).map(item=><button key={item.label} className={'nav-item '+(active===item.label?'active':'')} onClick={()=>{setActive(item.label);setMobileOpen(false);setSelectedPage(null);}}><item.icon size={17}/><span>{item.label}</span>{item.label==='Missions'&&activeTasks.length>0&&<em>{activeTasks.length}</em>}</button>)}</div>)}
       </div>
-      <div className="sidebar-bottom"><div className="storage-note"><div className="storage-icon"><Zap size={15}/></div><div><b>Local workspace</b><small>Your data stays in this browser</small></div></div><button className={'nav-item '+(active==='Settings'?'active':'')} onClick={()=>{setActive('Settings');setMobileOpen(false);}}><Settings size={17}/><span>Settings & data</span></button><div className="profile"><div className="profile-avatar">U</div><div><b>Your workspace</b><small>Level {Math.floor(data.xp/100)+1} explorer</small></div><MoreHorizontal size={17}/></div></div>
+      <div className="sidebar-bottom"><div className="storage-note"><div className="storage-icon"><Zap size={15}/></div><div><b>Local workspace</b><small>{persistenceStatus==='loading'?'Loading local workspace':persistenceStatus==='saving'?'Saving changes…':persistenceStatus==='saved'?'Saved locally':'Save failed'}</small></div></div><button className={'nav-item '+(active==='Settings'?'active':'')} onClick={()=>{setActive('Settings');setMobileOpen(false);}}><Settings size={17}/><span>Settings & data</span></button><div className="profile"><div className="profile-avatar">U</div><div><b>Your workspace</b><small>Level {Math.floor(data.xp/100)+1} explorer</small></div><MoreHorizontal size={17}/></div></div>
     </aside>
     {mobileOpen&&<div className="scrim" onClick={()=>setMobileOpen(false)}/>}
     <main className="main-area">
