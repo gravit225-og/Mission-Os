@@ -50,3 +50,54 @@ test('captures a journal entry and keeps it after reload', async ({ page }) => {
   await openJournal(page);
   await expect(page.getByRole('heading', { name: 'E2E journal persistence check' })).toBeVisible();
 });
+
+test('search finds a mission and workspace export contains it', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Name').fill('E2E searchable export mission');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E searchable export mission' })).toBeVisible();
+  await waitForWorkspaceReady(page);
+
+  const search = page.getByPlaceholder('Search everything...');
+  await search.fill('searchable export');
+  await expect(page.getByRole('button', { name: /E2E searchable export mission/ })).toBeVisible();
+  await search.fill('');
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  let json = '';
+  for await (const chunk of stream!) json += chunk.toString();
+  const backup = JSON.parse(json);
+  expect(backup.format).toBe('mission-os-backup');
+  expect(backup.data.tasks.some((task: { title: string }) => task.title === 'E2E searchable export mission')).toBe(true);
+});
+
+test('creates a custom database and property and restores it after reload', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Databases' }).click();
+  await page.getByRole('button', { name: 'New database' }).click();
+  await page.getByPlaceholder('e.g. Experiments, Books, Ideas').fill('E2E project inventory');
+  await page.getByRole('button', { name: 'Create database', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E project inventory' })).toBeVisible();
+
+  await page.getByRole('button', { name: /Manage properties/ }).click();
+  await page.getByPlaceholder('Property name').fill('Stage');
+  await page.getByRole('button', { name: 'Add property', exact: true }).click();
+  await expect(page.getByRole('columnheader', { name: /Stage/ })).toBeVisible();
+  await waitForWorkspaceReady(page);
+
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Databases' }).click();
+  await expect(page.getByRole('heading', { name: 'E2E project inventory' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: /Stage/ })).toBeVisible();
+});
