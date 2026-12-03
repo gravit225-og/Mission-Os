@@ -83,7 +83,7 @@ async function removeIndexedDbValue(key: string): Promise<void> {
   }
 }
 
-export async function saveWorkspace<T>(key: string, value: T): Promise<PersistenceMode> {
+async function saveWorkspaceNow<T>(key: string, value: T): Promise<PersistenceMode> {
   try {
     await writeIndexedDb(key, value);
     // Keep a best-effort recovery mirror for browsers with storage eviction or DB trouble.
@@ -103,4 +103,13 @@ export async function saveWorkspace<T>(key: string, value: T): Promise<Persisten
       throw new Error('Could not save this workspace in browser storage. Export a backup before continuing.');
     }
   }
+}
+
+// Serialize writes so a slower earlier IndexedDB open cannot overwrite a newer snapshot.
+let writeQueue: Promise<void> = Promise.resolve();
+
+export function saveWorkspace<T>(key: string, value: T): Promise<PersistenceMode> {
+  const pending = writeQueue.then(() => saveWorkspaceNow(key, value));
+  writeQueue = pending.then(() => undefined, () => undefined);
+  return pending;
 }
