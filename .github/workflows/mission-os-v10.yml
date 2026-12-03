@@ -21,7 +21,11 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - name: Run automated storage tests
+      - name: Run automated unit tests
         run: npm test
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Run desktop and mobile browser tests
+        run: npm run test:e2e
       - name: TypeScript and production build
         run: npm run build
