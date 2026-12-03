@@ -101,3 +101,21 @@ test('creates a custom database and property and restores it after reload', asyn
   await expect(page.getByRole('heading', { name: 'E2E project inventory' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /Stage/ })).toBeVisible();
 });
+
+test('reopens the app shell after the network is disconnected', async ({ page, context }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+
+  // The service worker must install and take control before the offline check.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await waitForWorkspaceReady(page);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Mission Control' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Saved locally')).toBeVisible();
+});
