@@ -23,9 +23,9 @@ jobs:
       - run: npm install
       - name: Run automated unit tests
         run: npm test
-      - name: Install Chromium for browser tests
-        run: npx playwright install --with-deps chromium
-      - name: Run desktop and mobile browser tests
-        run: npm run test:e2e
       - name: TypeScript and production build
         run: npm run build
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Run desktop and mobile browser tests against production preview
+        run: npm run test:e2e
