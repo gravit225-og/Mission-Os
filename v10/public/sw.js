@@ -17,14 +17,15 @@ self.addEventListener('install', event => {
 
     const cache = await caches.open(CACHE_NAME);
     await cache.put(indexUrl, response);
-    await cache.addAll([
+    const precacheUrls = [...new Set([
       shellUrl.href,
       new URL('manifest.webmanifest', scope).href,
       new URL('icon.svg', scope).href,
       new URL('icon-192.svg', scope).href,
       new URL('icon-512.svg', scope).href,
       ...assetUrls,
-    ]);
+    ])];
+    await cache.addAll(precacheUrls);
     await self.skipWaiting();
   })());
 });
