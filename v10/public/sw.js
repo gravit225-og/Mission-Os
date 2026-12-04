@@ -58,8 +58,11 @@ self.addEventListener('fetch', event => {
         }
         return response;
       } catch {
-        return (await caches.match(request)) ||
-          (await caches.match(new URL('index.html', self.registration.scope))) ||
+        const cache = await caches.open(CACHE_NAME);
+        const scope = self.registration.scope;
+        return (await cache.match(request)) ||
+          (await cache.match(new URL('./', scope))) ||
+          (await cache.match(new URL('index.html', scope))) ||
           Response.error();
       }
     })());
