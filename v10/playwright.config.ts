@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+import process from 'node:process';
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -14,9 +16,13 @@ export default defineConfig({
     { name: 'chromium-mobile', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 4173',
+    // Exercise the real production bundle and its public service worker.
+    // CI builds once before E2E; local test runs build here as well.
+    command: process.env.CI
+      ? 'npm run preview -- --host 127.0.0.1 --port 4173'
+      : 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
+    timeout: 120_000,
   },
 });
