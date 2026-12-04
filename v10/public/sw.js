@@ -1,11 +1,30 @@
 const CACHE_PREFIX = 'mission-os-shell-';
-const CACHE_NAME = CACHE_PREFIX + 'v1';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE_NAME = CACHE_PREFIX + 'v2';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
+    const scope = self.registration.scope;
+    const shellUrl = new URL('./', scope);
+    const indexUrl = new URL('index.html', scope);
+    const response = await fetch(indexUrl);
+    if (!response.ok) throw new Error('Mission OS app shell could not be fetched');
+
+    const html = await response.clone().text();
+    const assetUrls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+      .map(match => new URL(match[1], shellUrl))
+      .filter(url => url.origin === self.location.origin)
+      .map(url => url.href);
+
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(APP_SHELL);
+    await cache.put(indexUrl, response);
+    await cache.addAll([
+      shellUrl.href,
+      new URL('manifest.webmanifest', scope).href,
+      new URL('icon.svg', scope).href,
+      new URL('icon-192.svg', scope).href,
+      new URL('icon-512.svg', scope).href,
+      ...assetUrls,
+    ]);
     await self.skipWaiting();
   })());
 });
@@ -34,30 +53,30 @@ self.addEventListener('fetch', event => {
         const response = await fetch(request);
         if (response.ok) {
           const cache = await caches.open(CACHE_NAME);
-          await cache.put('./index.html', response.clone());
+          await cache.put(new URL('index.html', self.registration.scope), response.clone());
         }
         return response;
       } catch {
-        return (await caches.match(request)) || (await caches.match('./index.html')) || Response.error();
+        return (await caches.match(request)) ||
+          (await caches.match(new URL('index.html', self.registration.scope))) ||
+          Response.error();
       }
     })());
     return;
   }
 
-  // Cache-first for same-origin static assets, updating the cache in the background.
   event.respondWith((async () => {
     const cached = await caches.match(request);
-    const network = fetch(request).then(async response => {
+    if (cached) return cached;
+    try {
+      const response = await fetch(request);
       if (response.ok && response.type === 'basic') {
         const cache = await caches.open(CACHE_NAME);
         await cache.put(request, response.clone());
       }
       return response;
-    }).catch(() => null);
-    if (cached) {
-      event.waitUntil(network);
-      return cached;
+    } catch {
+      return Response.error();
     }
-    return (await network) || Response.error();
   })());
 });
