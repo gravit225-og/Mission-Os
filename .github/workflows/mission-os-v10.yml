@@ -1,0 +1,31 @@
+name: Mission OS V10 build and tests
+on:
+  push:
+    branches: [ "v10/phase-1-foundation" ]
+    paths:
+      - "v10/**"
+      - ".github/workflows/mission-os-v10.yml"
+  pull_request:
+    paths:
+      - "v10/**"
+      - ".github/workflows/mission-os-v10.yml"
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: v10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - name: Run automated unit tests
+        run: npm test
+      - name: TypeScript and production build
+        run: npm run build
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Run desktop and mobile browser tests against production preview
+        run: npm run test:e2e

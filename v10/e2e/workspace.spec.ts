@@ -1,0 +1,167 @@
+import { test, expect, type Page } from '@playwright/test';
+
+async function openNavigation(page: Page) {
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (await menu.isVisible().catch(() => false)) await menu.click();
+}
+
+async function waitForWorkspaceReady(page: Page) {
+  // The app hydrates IndexedDB asynchronously after a full page load.
+  // Wait for the persistence indicator before asserting restored records.
+  await expect(page.getByText('Saved locally')).toBeVisible({ timeout: 15000 });
+}
+
+async function openJournal(page: Page) {
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Journal' }).click();
+}
+
+test('creates a mission and keeps it after reload', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await expect(page.getByRole('heading', { name: 'New mission' })).toBeVisible();
+  await page.getByLabel('Name').fill('E2E mission persistence check');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E mission persistence check' })).toBeVisible();
+  await waitForWorkspaceReady(page);
+
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+  await expect(page.locator('.mission-list-main').getByText('E2E mission persistence check', { exact: true })).toBeVisible();
+});
+
+test('captures a journal entry and keeps it after reload', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openJournal(page);
+  await page.getByRole('button', { name: 'Capture entry' }).click();
+  await expect(page.getByRole('heading', { name: 'Quick capture' })).toBeVisible();
+  await page.getByLabel('Title').fill('E2E journal persistence check');
+  await page.getByLabel('Your thoughts').fill('A browser test verified journal capture.');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E journal persistence check' })).toBeVisible();
+  await waitForWorkspaceReady(page);
+
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openJournal(page);
+  await expect(page.getByRole('heading', { name: 'E2E journal persistence check' })).toBeVisible();
+});
+
+test('search finds a mission and workspace export contains it', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Name').fill('E2E searchable export mission');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E searchable export mission' })).toBeVisible();
+  await waitForWorkspaceReady(page);
+
+  const search = page.getByPlaceholder('Search everything...');
+  await search.fill('searchable export');
+  await expect(page.getByRole('button', { name: /E2E searchable export mission/ })).toBeVisible();
+  await search.fill('');
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  let json = '';
+  for await (const chunk of stream!) json += chunk.toString();
+  const backup = JSON.parse(json);
+  expect(backup.format).toBe('mission-os-backup');
+  expect(backup.data.tasks.some((task: { title: string }) => task.title === 'E2E searchable export mission')).toBe(true);
+});
+
+test('creates a custom database and property and restores it after reload', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Databases' }).click();
+  await page.getByRole('button', { name: 'New database' }).click();
+  await page.getByPlaceholder('e.g. Experiments, Books, Ideas').fill('E2E project inventory');
+  await page.getByRole('button', { name: 'Create database', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E project inventory' })).toBeVisible();
+
+  await page.getByRole('button', { name: /Manage properties/ }).click();
+  await page.getByPlaceholder('Property name').fill('Stage');
+  await page.getByRole('button', { name: 'Add property', exact: true }).click();
+  await expect(page.getByRole('columnheader', { name: /Stage/ })).toBeVisible();
+  await waitForWorkspaceReady(page);
+
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Databases' }).click();
+  await expect(page.getByRole('heading', { name: 'E2E project inventory' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: /Stage/ })).toBeVisible();
+});
+
+test('reopens the app shell after the network is disconnected', async ({ page, context }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+
+  // The service worker must install and take control before the offline check.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await waitForWorkspaceReady(page);
+
+  // Confirm that the current navigation shell is actually in Cache Storage
+  // before simulating a network outage. This distinguishes cache-install
+  // failures from navigation-fallback failures.
+  await expect.poll(() => page.evaluate(async () => Boolean(await caches.match(location.href)))).toBe(true);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Mission Control' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Saved locally')).toBeVisible();
+});
+
+test('restores a JSON backup and persists the restored workspace', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+  const backup = {
+    format: 'mission-os-backup',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: {
+      tasks: [{
+        id: 'e2e-restored-mission',
+        title: 'E2E restored backup mission',
+        notes: 'Restored from a test backup.',
+        status: 'Inbox',
+        priority: 'High',
+        due: '',
+        projectId: '',
+        created: new Date().toISOString(),
+      }],
+      pages: [],
+    },
+  };
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'mission-os-test-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await expect(page.getByText('Backup restored')).toBeVisible();
+  await waitForWorkspaceReady(page);
+
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+  await expect(page.locator('.mission-list-main').getByText('E2E restored backup mission', { exact: true })).toBeVisible();
+});
