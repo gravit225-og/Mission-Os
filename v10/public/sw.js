@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'mission-os-shell-';
-const CACHE_NAME = CACHE_PREFIX + 'v2';
+const CACHE_NAME = CACHE_PREFIX + 'v3';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -16,15 +16,20 @@ self.addEventListener('install', event => {
       .map(url => url.href);
 
     const cache = await caches.open(CACHE_NAME);
-    await cache.put(indexUrl, response);
+    // Cache both common entry URLs explicitly. A navigation may request either
+    // the directory URL or index.html depending on the browser and host.
+    await Promise.all([
+      cache.put(shellUrl, response.clone()),
+      cache.put(indexUrl, response.clone()),
+    ]);
+
     const precacheUrls = [...new Set([
-      shellUrl.href,
       new URL('manifest.webmanifest', scope).href,
       new URL('icon.svg', scope).href,
       new URL('icon-192.svg', scope).href,
       new URL('icon-512.svg', scope).href,
       ...assetUrls,
-    ])];
+    ])].filter(url => url !== shellUrl.href && url !== indexUrl.href);
     await cache.addAll(precacheUrls);
     await self.skipWaiting();
   })());
@@ -50,19 +55,25 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const scope = self.registration.scope;
+      const shellUrl = new URL('./', scope);
+      const indexUrl = new URL('index.html', scope);
       try {
         const response = await fetch(request);
         if (response.ok) {
-          const cache = await caches.open(CACHE_NAME);
-          await cache.put(new URL('index.html', self.registration.scope), response.clone());
+          await cache.put(indexUrl, response.clone());
+          await cache.put(shellUrl, response.clone());
+          return response;
         }
-        return response;
-      } catch {
-        const cache = await caches.open(CACHE_NAME);
-        const scope = self.registration.scope;
         return (await cache.match(request)) ||
-          (await cache.match(new URL('./', scope))) ||
-          (await cache.match(new URL('index.html', scope))) ||
+          (await cache.match(shellUrl)) ||
+          (await cache.match(indexUrl)) ||
+          response;
+      } catch {
+        return (await cache.match(request)) ||
+          (await cache.match(shellUrl)) ||
+          (await cache.match(indexUrl)) ||
           Response.error();
       }
     })());
