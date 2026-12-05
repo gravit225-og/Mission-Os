@@ -114,6 +114,11 @@ test('reopens the app shell after the network is disconnected', async ({ page, c
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await waitForWorkspaceReady(page);
 
+  // Confirm that the current navigation shell is actually in Cache Storage
+  // before simulating a network outage. This distinguishes cache-install
+  // failures from navigation-fallback failures.
+  await expect.poll(() => page.evaluate(async () => Boolean(await caches.match(location.href)))).toBe(true);
+
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Mission Control' })).toBeVisible({ timeout: 15000 });
