@@ -113,3 +113,14 @@ export function saveWorkspace<T>(key: string, value: T): Promise<PersistenceMode
   writeQueue = pending.then(() => undefined, () => undefined);
   return pending;
 }
+
+/** Preserve the first unreadable legacy snapshot instead of silently losing it. */
+export function preserveCorruptLegacyValue(key: string, raw: string): boolean {
+  try {
+    const recoveryKey = key + '-corrupt-recovery';
+    if (!localStorage.getItem(recoveryKey)) localStorage.setItem(recoveryKey, raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
