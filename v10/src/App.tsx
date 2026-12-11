@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { loadWorkspace, saveWorkspace, type PersistenceMode } from './lib/storage';
-import { extractBackupPayload } from './lib/backup';
-import { calculateRollup } from './lib/database';
+import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue, type PersistenceMode } from './lib/storage';
+import { extractBackupPayload, CURRENT_WORKSPACE_SCHEMA_VERSION } from './lib/backup';
+import { calculateRollup, validateDatabaseGraph, type IntegrityDatabase } from './lib/database';
 import CloudSettings from './components/CloudSettings';
 import {
   Activity, Archive, ArrowDownUp, ArrowRight, Bell, BookOpen, CalendarDays,
@@ -35,8 +35,18 @@ const today = () => new Date().toISOString().slice(0,10);
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
 const empty:State = { tasks:[], projects:[], goals:[], entries:[], pages:[], habits:[], trackers:[], databases:[], xp:0 };
 function load():State {
-  try { const raw = localStorage.getItem(KEY); if (!raw) return empty; const parsed = JSON.parse(raw); const pages=(parsed.pages||[]).map((p:Page)=>({...p,blocks:p.blocks?.length?p.blocks:[{id:uid(),type:'paragraph' as BlockType,text:p.content||''}],parentId:p.parentId||null,linkedPageIds:p.linkedPageIds||[]})); const databases=(parsed.databases||[]).map((d:Database)=>({...d,savedViews:d.savedViews||[],properties:(d.properties||[]).map(p=>({...p,options:p.options||[]}))})); return {...empty,...parsed,pages,databases}; }
-  catch { return empty; }
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    const pages=(parsed.pages||[]).map((p:Page)=>({...p,blocks:p.blocks?.length?p.blocks:[{id:uid(),type:'paragraph' as BlockType,text:p.content||''}],parentId:p.parentId||null,linkedPageIds:p.linkedPageIds||[]}));
+    const databases=(parsed.databases||[]).map((d:Database)=>({...d,savedViews:d.savedViews||[],properties:(d.properties||[]).map(p=>({...p,options:p.options||[]}))}));
+    return {...empty,...parsed,pages,databases};
+  } catch {
+    if (raw) preserveCorruptLegacyValue(KEY, raw);
+    return empty;
+  }
 }
 const nav = [
   {label:'Mission Control',icon:LayoutDashboard,group:'COMMAND'},
@@ -70,6 +80,7 @@ export default function App() {
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(()=>{let cancelled=false;loadWorkspace<State>(KEY,load).then(result=>{if(cancelled)return;setData(result.value);setStorageMode(result.mode);setStorageReady(true);});return()=>{cancelled=true;};},[]);
+  useEffect(()=>{try{if(localStorage.getItem(KEY+'-corrupt-recovery'))setToast('An unreadable local snapshot was preserved under a recovery key.');}catch{}},[]);
   useEffect(()=>{if(!storageReady)return;let cancelled=false;setPersistenceStatus('saving');saveWorkspace(KEY,data).then(mode=>{if(cancelled)return;setStorageMode(mode);setPersistenceStatus('saved');}).catch(()=>{if(cancelled)return;setPersistenceStatus('error');setToast('Storage is full. Export a backup before continuing.');});return()=>{cancelled=true;};},[data,storageReady]);
   useEffect(()=>{ if(!toast) return; const t=window.setTimeout(()=>setToast(''),2600); return ()=>window.clearTimeout(t); },[toast]);
 
@@ -125,7 +136,7 @@ export default function App() {
   const toggleHabit = (id:string) => update(d=>({...d,habits:d.habits.map(h=>h.id===id?{...h,doneDates:h.doneDates.includes(today())?h.doneDates.filter(x=>x!==today()):[...h.doneDates,today()]}:h)}));
   const deleteTask = (id:string) => update(d=>({...d,tasks:d.tasks.filter(t=>t.id!==id)}));
   const exportData = () => {
-    const blob=new Blob([JSON.stringify({format:'mission-os-backup',version:1,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify({format:'mission-os-backup',version:1,schemaVersion:CURRENT_WORKSPACE_SCHEMA_VERSION,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='mission-os-backup.json'; a.click(); URL.revokeObjectURL(url); setToast('Backup exported');
   };
   const importData = async (file?:File) => {
@@ -155,11 +166,16 @@ export default function App() {
         })),
         xp: typeof incoming.xp === 'number' && Number.isFinite(incoming.xp) ? incoming.xp : 0,
       };
+      const databaseIssues = validateDatabaseGraph(normalized.databases as unknown as IntegrityDatabase[]);
+      if (databaseIssues.length) {
+        throw new Error('Backup database relationships are invalid: ' + databaseIssues.slice(0, 3).map(issue => issue.message).join(' '));
+      }
       if (!confirm('Replace your current workspace with this backup? Export your current data first if you need it.')) return;
       setData(normalized);
       setToast('Backup restored');
-    } catch {
-      setToast('That backup file is invalid or unsupported. Your current workspace was not changed.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The backup could not be restored.';
+      setToast(message + ' Your current workspace was not changed.');
     }
     if(importRef.current) importRef.current.value='';
   };
