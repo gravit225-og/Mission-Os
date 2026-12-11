@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { loadWorkspace, saveWorkspace, type PersistenceMode } from './lib/storage';
+import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue, type PersistenceMode } from './lib/storage';
 import { extractBackupPayload, CURRENT_WORKSPACE_SCHEMA_VERSION } from './lib/backup';
 import { calculateRollup, validateDatabaseGraph, type IntegrityDatabase } from './lib/database';
 import CloudSettings from './components/CloudSettings';
@@ -35,8 +35,18 @@ const today = () => new Date().toISOString().slice(0,10);
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
 const empty:State = { tasks:[], projects:[], goals:[], entries:[], pages:[], habits:[], trackers:[], databases:[], xp:0 };
 function load():State {
-  try { const raw = localStorage.getItem(KEY); if (!raw) return empty; const parsed = JSON.parse(raw); const pages=(parsed.pages||[]).map((p:Page)=>({...p,blocks:p.blocks?.length?p.blocks:[{id:uid(),type:'paragraph' as BlockType,text:p.content||''}],parentId:p.parentId||null,linkedPageIds:p.linkedPageIds||[]})); const databases=(parsed.databases||[]).map((d:Database)=>({...d,savedViews:d.savedViews||[],properties:(d.properties||[]).map(p=>({...p,options:p.options||[]}))})); return {...empty,...parsed,pages,databases}; }
-  catch { return empty; }
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    const pages=(parsed.pages||[]).map((p:Page)=>({...p,blocks:p.blocks?.length?p.blocks:[{id:uid(),type:'paragraph' as BlockType,text:p.content||''}],parentId:p.parentId||null,linkedPageIds:p.linkedPageIds||[]}));
+    const databases=(parsed.databases||[]).map((d:Database)=>({...d,savedViews:d.savedViews||[],properties:(d.properties||[]).map(p=>({...p,options:p.options||[]}))}));
+    return {...empty,...parsed,pages,databases};
+  } catch {
+    if (raw) preserveCorruptLegacyValue(KEY, raw);
+    return empty;
+  }
 }
 const nav = [
   {label:'Mission Control',icon:LayoutDashboard,group:'COMMAND'},
@@ -70,6 +80,7 @@ export default function App() {
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(()=>{let cancelled=false;loadWorkspace<State>(KEY,load).then(result=>{if(cancelled)return;setData(result.value);setStorageMode(result.mode);setStorageReady(true);});return()=>{cancelled=true;};},[]);
+  useEffect(()=>{try{if(localStorage.getItem(KEY+'-corrupt-recovery'))setToast('An unreadable local snapshot was preserved under a recovery key.');}catch{}},[]);
   useEffect(()=>{if(!storageReady)return;let cancelled=false;setPersistenceStatus('saving');saveWorkspace(KEY,data).then(mode=>{if(cancelled)return;setStorageMode(mode);setPersistenceStatus('saved');}).catch(()=>{if(cancelled)return;setPersistenceStatus('error');setToast('Storage is full. Export a backup before continuing.');});return()=>{cancelled=true;};},[data,storageReady]);
   useEffect(()=>{ if(!toast) return; const t=window.setTimeout(()=>setToast(''),2600); return ()=>window.clearTimeout(t); },[toast]);
 
