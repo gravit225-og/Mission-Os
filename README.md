@@ -34,6 +34,7 @@ V3 is the proposed target direction and supersedes V2 after review. V2 remains t
 - [Second-Brain and Personal Memory Architecture](docs/SECOND_BRAIN_ARCHITECTURE.md)
 - [Portability, Backup, Import and Restore](docs/PORTABILITY_AND_BACKUP_SPEC.md)
 - [V3 Roadmap](docs/ROADMAP_V3.md)
+- [V10 Data and Android Packaging Audit](docs/V10_DATA_AUDIT.md)
 - [Phase 0 V10 Data Audit](docs/PHASE_0_V10_DATA_AUDIT.md)
 - [Android APK Packaging Strategy](docs/ANDROID_APP_PACKAGING.md)
 - [Local-First Architecture Decision](docs/ADR_LOCAL_FIRST_PORTABILITY.md)
