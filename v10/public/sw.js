@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'mission-os-shell-';
-const CACHE_NAME = CACHE_PREFIX + 'v3';
+const CACHE_NAME = CACHE_PREFIX + 'v4';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -16,8 +16,6 @@ self.addEventListener('install', event => {
       .map(url => url.href);
 
     const cache = await caches.open(CACHE_NAME);
-    // Cache both common entry URLs explicitly. A navigation may request either
-    // the directory URL or index.html depending on the browser and host.
     await Promise.all([
       cache.put(shellUrl, response.clone()),
       cache.put(indexUrl, response.clone()),
@@ -59,22 +57,23 @@ self.addEventListener('fetch', event => {
       const scope = self.registration.scope;
       const shellUrl = new URL('./', scope);
       const indexUrl = new URL('index.html', scope);
+
+      // Navigation is cache-first: a reload must remain available even when
+      // the network disappears between the browser's request and SW startup.
+      const cachedShell = await cache.match(request, { ignoreSearch: true }) ||
+        await cache.match(shellUrl) ||
+        await cache.match(indexUrl);
+      if (cachedShell) return cachedShell;
+
       try {
         const response = await fetch(request);
         if (response.ok) {
           await cache.put(indexUrl, response.clone());
           await cache.put(shellUrl, response.clone());
-          return response;
         }
-        return (await cache.match(request)) ||
-          (await cache.match(shellUrl)) ||
-          (await cache.match(indexUrl)) ||
-          response;
+        return response;
       } catch {
-        return (await cache.match(request)) ||
-          (await cache.match(shellUrl)) ||
-          (await cache.match(indexUrl)) ||
-          Response.error();
+        return Response.error();
       }
     })());
     return;
