@@ -176,7 +176,7 @@ V10 is therefore PWA-ready, but an APK build has not been established.
 
 ### Route A: Capacitor wrapper (recommended first APK)
 
-Capacitor can package the existing built Vite app inside an Android WebView while preserving the current React UI and most existing code. It is the lowest-rewrite path for an early personal APK.
+Capacitor is designed to be added to an existing modern JavaScript app with a package.json, a built web-assets directory and a root index.html. It can package the existing built Vite app inside an Android WebView while preserving the current React UI and most existing code. It is the lowest-rewrite path for an early personal APK. See the [official Capacitor installation guide](https://capacitorjs.com/docs/getting-started) and [Android guide](https://capacitorjs.com/docs/android).
 
 Before shipping, verify:
 - IndexedDB persistence across app restarts and app upgrades on the target Android WebView.
