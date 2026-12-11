@@ -137,3 +137,14 @@ Autonomous/background capture, multi-device live sync, collaboration, multi-user
 ## First engineering deliverable
 
 Create a V10-to-V3 data inventory/migration matrix: collection, storage key, schema/type, backup inclusion, relationships, privacy behavior, migration rule and required tests. This is the safety rail for subsequent work.
+
+
+## Phase 0 audit result
+
+The initial static review is recorded in [V10 Data and Android Packaging Audit](V10_DATA_AUDIT.md).
+
+Confirmed: V10 has IndexedDB/localStorage persistence, eight principal collections plus XP, basic JSON backup/restore, database relation helpers/tests, PWA assets and optional manual Supabase transfer.
+
+Still required before storage migration: run the build and test suite, create a representative all-collections fixture, test a clean-profile restore, add corrupt-data recovery, validate imported relation graphs and define the versioned schema migration registry.
+
+The audit did not execute npm, browser or Android builds. Do not mark runtime verification complete until those checks are run.
