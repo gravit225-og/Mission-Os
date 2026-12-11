@@ -60,9 +60,10 @@ self.addEventListener('fetch', event => {
 
       // Navigation is cache-first: a reload must remain available even when
       // the network disappears between the browser's request and SW startup.
-      const cachedShell = await cache.match(request, { ignoreSearch: true }) ||
-        await cache.match(shellUrl) ||
-        await cache.match(indexUrl);
+      const cacheOptions = { ignoreSearch: true, ignoreVary: true };
+      const cachedShell = await cache.match(request, cacheOptions) ||
+        await cache.match(shellUrl, { ignoreVary: true }) ||
+        await cache.match(indexUrl, { ignoreVary: true });
       if (cachedShell) return cachedShell;
 
       try {
