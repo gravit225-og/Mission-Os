@@ -1,92 +1,76 @@
 # Mission OS
 
-**Personal Life & Productivity Data System**
+**Your Life. One System.**
 
-Mission OS is a private, mobile-first personal data system for capturing life, organizing work, tracking meaningful activity, preserving personal history, and reviewing progress.
+Mission OS is a private, mobile-first personal operating system and second brain. It is designed to capture life, preserve personal history, organize knowledge, manage meaningful work and make personal information searchable and portable.
 
-## Core architecture
+## Product identity
 
-- **Mission OS:** the system of record. It captures, stores, organizes, tracks, and displays personal data.
-- **ChatGPT:** the optional external intelligence layer for analysis, reasoning, research, and recommendations.
-- **API / MCP:** a secure, permission-controlled bridge between ChatGPT and Mission OS.
+Mission OS is being built for one owner first. It should fit the owner's real projects, learning, interests, routines and history rather than forcing them into a generic productivity template.
 
-Mission OS itself contains **no built-in AI chatbot, AI coach, AI-generated reflections, or AI interpretation engine**. Core features must work without ChatGPT.
+Four connected lenses share one data foundation:
+1. **Life OS:** journal, events, timeline, habits, trackers and reflections.
+2. **Execution OS:** tasks, missions, projects, goals and milestones.
+3. **Knowledge OS:** pages, notes, ideas, research, learning and decisions.
+4. **Memory OS:** captured conversations, source material, project discussions and learning sessions, with provenance preserved.
 
-## Locked product decisions
+## Core principles
 
-- Mobile-first installable PWA.
-- One unified chronological journal timeline with categories, tags, filters, and links.
-- Flexible user-created trackers and measurement types.
-- Private account with secure cloud storage.
-- Complete product specification before implementation.
-- Personal single-owner use initially, with user-scoped data security.
-
-## Product modules
-
-1. **Today / Mission Control:** daily briefing, main mission, level/XP progress, habits due today, quick actions, recent milestones, and easy-start flow.
-2. **Journal:** free-form entries, ideas, events, learning, decisions, reflections, and a searchable timeline.
-3. **Habits:** flexible schedules and non-punitive tracking.
-4. **Tasks & Focus:** next actions, daily top three, starter sessions, focus history.
-5. **Goals & Projects:** milestones, linked tasks, and project history.
-6. **Flexible Trackers:** user-defined numeric, duration, boolean, rating, and text measurements.
-7. **Reflections:** optional daily, weekly, monthly, and quarterly reviews.
-8. **Analytics:** transparent deterministic charts and historical summaries.
-
-## Product principles
-
+- Local-first and useful offline.
+- Owner-controlled data, export and restore.
 - Capture first, organize later.
-- Make starting meaningful work easy.
-- Reward initiation and progress, never button tapping.
-- No punishment for missed days or rest.
-- Data before interpretation.
-- Privacy, portability, and user control.
-- No dependence on AI for core app functionality.
+- Source and provenance preserved.
+- AI optional, provider-neutral and reviewable.
+- AI suggestions never silently become personal facts.
+- No mandatory cloud sync or AI provider.
+- No punitive streaks, negative XP or engagement bait.
+- Simple surface, powerful structure underneath.
 
-## Master product specification
+## Product specification
 
-The product direction has expanded from a productivity tracker into an all-in-one personal workspace and life-management system. The v2 master spec supersedes the narrower v1 product outline while preserving its useful requirements.
+V3 is the proposed target direction and supersedes V2 after review. V2 remains the historical baseline.
 
+- [Master Specification v3](docs/MASTER_SPEC_V3.md)
+- [Second-Brain and Personal Memory Architecture](docs/SECOND_BRAIN_ARCHITECTURE.md)
+- [Portability, Backup, Import and Restore](docs/PORTABILITY_AND_BACKUP_SPEC.md)
+- [V3 Roadmap](docs/ROADMAP_V3.md)
+- [V10 Data and Android Packaging Audit](docs/V10_DATA_AUDIT.md)
+- [Phase 0 V10 Data Audit](docs/PHASE_0_V10_DATA_AUDIT.md)
+- [Android APK Packaging Strategy](docs/ANDROID_APP_PACKAGING.md)
+- [Local-First Architecture Decision](docs/ADR_LOCAL_FIRST_PORTABILITY.md)
+
+Historical/supporting documents:
 - [Master Specification v2](docs/MASTER_SPEC_V2.md)
 - [Workspace Data Model](docs/WORKSPACE_DATA_MODEL.md)
 - [Research & Product Benchmarks](docs/RESEARCH_BENCHMARKS.md)
 - [Architecture Decisions](docs/ARCHITECTURE_DECISIONS.md)
-
-## Documentation
-
-- [Product Requirements Document](docs/PRODUCT_REQUIREMENTS.md)
-- [Data Model](docs/DATA_MODEL.md)
-- [Implementation Blueprint](docs/IMPLEMENTATION_PLAN.md)
 - [API & MCP Integration Specification](docs/API_MCP_SPEC.md)
-- [Design System](docs/DESIGN_SYSTEM.md)
-- [Screen Layouts](docs/SCREEN_LAYOUTS.md)
 
-## Recommended technical direction
+## Implementation status: important
 
-React + TypeScript + Vite PWA, PostgreSQL/Supabase, authentication, row-level security, IndexedDB for reliable offline capture, and a separate MCP server for future ChatGPT integration. These are implementation recommendations to validate with a small technical spike before committing to the full stack.
+V3 describes the target architecture, not a claim that every feature exists today.
 
-## Development order
+The reviewed V10 foundation includes local persistence, core life/work collections, basic knowledge pages, basic search, JSON backup/restore code and a configurable Supabase sync module. Automatic conversation capture, reviewed AI extraction, source-aware knowledge retrieval, a complete portable archive with attachment verification and a full second-brain intelligence layer are not established as complete.
 
-1. Validate repository, framework, hosting, database, authentication, and offline strategy.
-2. Build the PWA foundation and security model.
-3. Build Quick Capture and Journal first. This is the first daily-use milestone.
-4. Add habits, tasks, focus sessions, and non-punitive rewards.
-5. Add goals, projects, and flexible trackers.
-6. Add reflections, deterministic analytics, and complete export/restore.
-7. Add read-only API/MCP access, then carefully scoped write tools.
-8. Test reliability, privacy, accessibility, and mobile usability.
+See ROADMAP_V3.md for the audit and dependency order. Every implementation claim must be verified against code and tests.
 
-## First milestone
+## Architecture direction
 
-A working, installable app that lets its owner securely capture, search, edit, and review journal entries, including reliable offline capture and later sync.
+- Mission OS is the system of record.
+- Local storage is the required personal-edition baseline.
+- Complete Backup/Restore is the required device-transfer mechanism.
+- Portable AI Export makes selected knowledge readable by other tools.
+- External AI is an optional client, not the database or owner of memory.
+- Supabase/cloud sync remains under review; it is not the default portability strategy.
+- No app-code migration before the V10 data inventory and backup risks are understood.
 
-See the documentation above for detailed requirements and acceptance criteria.
+## Development workflow
 
+1. Audit V10 collections, persistence, backup and sync paths.
+2. Map current records to the V3 canonical model.
+3. Prove complete backup and restore.
+4. Improve capture, timeline, knowledge and provenance.
+5. Add reviewed AI extraction and retrieval only after the data foundation is reliable.
+6. Add external connectors only after permissions and privacy tests pass.
 
-## Dashboard inspiration review
-
-Mission OS adopts a focused Today dashboard with a visible level/XP panel, dismissible Today's Briefing, one Main Mission card with Start Focus and Complete actions, Habits Due Today, Quick Actions, Recent Milestones, and an optional user-controlled Recovery Mode. It does not adopt the reference app's built-in AI assistant, leaderboard, or community features. Optional planning cycles may be explored later without duplicating goals and projects.
-
-
-## Visual design direction
-
-The current direction is Midnight Workshop: graphite dark surfaces, warm rose accent, restrained teal/gold semantic colors, clear typography, and responsive mobile-first layouts. The dashboard uses a level/XP panel, dismissible briefing, Main Mission, Habits Due Today, Quick Actions, and Recent Milestones. See the design system and screen layout specifications.
+Build small vertical slices, keep a working app, test real persisted data and update documentation with every feature.
