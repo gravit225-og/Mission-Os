@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadWorkspace, saveWorkspace } from '../src/lib/storage';
+import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue } from '../src/lib/storage';
 
 const DB_NAME = 'mission-os-local';
 const STORE = 'workspace';
@@ -79,4 +79,14 @@ describe('Mission OS local workspace storage', () => {
     expect(result.mode).toBe('localStorage');
     expect(result.value).toEqual(value);
   });
+  
+  it('preserves the first corrupt legacy snapshot without overwriting it', () => {
+    const corrupt = '{broken json';
+    expect(preserveCorruptLegacyValue('workspace', corrupt)).toBe(true);
+    expect(localStorage.getItem('workspace-corrupt-recovery')).toBe(corrupt);
+
+    expect(preserveCorruptLegacyValue('workspace', '{"later":"snapshot"}')).toBe(true);
+    expect(localStorage.getItem('workspace-corrupt-recovery')).toBe(corrupt);
+  });
+
 });
