@@ -1,3 +1,5 @@
+import { migrateWorkspacePayload } from './workspaceMigrations';
+
 export type BackupPayload = Record<string, unknown> & {
   tasks: unknown[];
   pages: unknown[];
@@ -33,7 +35,8 @@ export function extractBackupPayload(parsed: unknown): BackupPayload {
   if (envelope.version !== undefined && envelope.version !== 1) {
     throw new Error('Unsupported backup version');
   }
-  if (envelope.schemaVersion !== undefined && envelope.schemaVersion !== CURRENT_WORKSPACE_SCHEMA_VERSION) {
+  const sourceSchemaVersion = envelope.schemaVersion === undefined ? 0 : envelope.schemaVersion;
+  if (typeof sourceSchemaVersion !== 'number' || !Number.isInteger(sourceSchemaVersion) || sourceSchemaVersion < 0 || sourceSchemaVersion > CURRENT_WORKSPACE_SCHEMA_VERSION) {
     throw new Error('Unsupported workspace schema version');
   }
 
@@ -67,5 +70,5 @@ export function extractBackupPayload(parsed: unknown): BackupPayload {
     throw new Error('Invalid workspace XP value');
   }
 
-  return payload as BackupPayload;
+  return migrateWorkspacePayload(payload as BackupPayload, sourceSchemaVersion, CURRENT_WORKSPACE_SCHEMA_VERSION);
 }
