@@ -102,6 +102,42 @@ test('creates a custom database and property and restores it after reload', asyn
   await expect(page.getByRole('columnheader', { name: /Stage/ })).toBeVisible();
 });
 
+test('shows persistent recovery guidance when IndexedDB cannot be read', async ({ page }) => {
+  // Seed an incompatible IndexedDB schema before the app initializes.
+  // The intact localStorage mirror should load and trigger the recovery panel.
+  await page.addInitScript(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('mission-os-local', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('unexpected-store');
+      request.onsuccess = () => { request.result.close(); resolve(); };
+      request.onerror = () => reject(request.error);
+    });
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [{ id: 'recovered-task', title: 'Recovered from mirror', notes: '', status: 'Inbox', priority: 'Medium', due: '', projectId: '', created: new Date().toISOString() }],
+      projects: [], goals: [], entries: [], pages: [], habits: [], trackers: [], databases: [], xp: 0,
+    }));
+  });
+
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+  const recoveryPanel = page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' });
+  await expect(recoveryPanel).toBeVisible();
+  await expect(recoveryPanel).toContainText('local backup instead');
+
+  const downloadPromise = page.waitForEvent('download');
+  await recoveryPanel.getByRole('button', { name: 'Export backup now' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('mission-os-backup.json');
+  // Exporting a copy does not claim to repair the broken primary database.
+  await expect(recoveryPanel).toBeVisible();
+
+  await recoveryPanel.getByRole('button', { name: 'Dismiss for now' }).click();
+  await expect(recoveryPanel).toHaveCount(0);
+});
+
 test('reopens the app shell after the network is disconnected', async ({ page, context }) => {
   await page.goto('/');
   await waitForWorkspaceReady(page);
