@@ -24,7 +24,11 @@ test('creates a mission and keeps it after reload', async ({ page }) => {
   await page.getByLabel('Name').fill('E2E mission persistence check');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E mission persistence check' })).toBeVisible();
-  await waitForWorkspaceReady(page);
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('mission-os-v10-workspace');
+    if (!raw) return false;
+    return JSON.parse(raw).tasks?.some((task: { title: string }) => task.title === 'E2E mission persistence check') ?? false;
+  })).toBe(true);
 
   await page.reload();
   await waitForWorkspaceReady(page);
@@ -102,6 +106,83 @@ test('creates a custom database and property and restores it after reload', asyn
   await expect(page.getByRole('columnheader', { name: /Stage/ })).toBeVisible();
 });
 
+test('rejects a malformed backup without replacing the current workspace', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Name').fill('Keep this mission after rejected restore');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Keep this mission after rejected restore' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('mission-os-v10-workspace');
+    return raw ? JSON.parse(raw).tasks?.some((task: { title: string }) => task.title === 'Keep this mission after rejected restore') ?? false : false;
+  })).toBe(true);
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  const invalidBackup = {
+    format: 'mission-os-backup',
+    version: 1,
+    schemaVersion: 1,
+    data: { tasks: [{ id: 'bad-import', title: 'Should not be imported' }], pages: [], entries: {} },
+  };
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'malformed-mission-os-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(invalidBackup)),
+  });
+  await expect(page.locator('.toast')).toContainText('Invalid workspace collection: entries');
+  await expect(page.locator('.toast')).toContainText('Your current workspace was not changed.');
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+  await expect(page.locator('.mission-list-main').getByText('Keep this mission after rejected restore', { exact: true })).toBeVisible();
+  await expect(page.locator('.mission-list-main').getByText('Should not be imported', { exact: true })).toHaveCount(0);
+});
+
+test('shows persistent recovery guidance when IndexedDB cannot be read', async ({ page }) => {
+  // Seed an incompatible IndexedDB schema before the app initializes.
+  // The intact localStorage mirror should load and trigger the recovery panel.
+  await page.addInitScript(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('mission-os-local', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('unexpected-store');
+      request.onsuccess = () => { request.result.close(); resolve(); };
+      request.onerror = () => reject(request.error);
+    });
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [{ id: 'recovered-task', title: 'Recovered from mirror', notes: '', status: 'Inbox', priority: 'Medium', due: '', projectId: '', created: new Date().toISOString() }],
+      projects: [], goals: [], entries: [], pages: [], habits: [], trackers: [], databases: [], xp: 0,
+    }));
+  });
+
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+  const recoveryPanel = page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' });
+  await expect(recoveryPanel).toBeVisible();
+  await expect(recoveryPanel).toContainText('local backup instead');
+
+  const downloadPromise = page.waitForEvent('download');
+  await recoveryPanel.getByRole('button', { name: 'Export backup now' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('mission-os-backup.json');
+  // Exporting a copy does not claim to repair the broken primary database.
+  await expect(recoveryPanel).toBeVisible();
+
+  await recoveryPanel.getByRole('button', { name: 'Dismiss for now' }).click();
+  await expect(recoveryPanel).toHaveCount(0);
+
+  // A dismissal is session-local. A reload re-detects the still-broken primary store.
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' })).toBeVisible();
+});
+
 test('reopens the app shell after the network is disconnected', async ({ page, context }) => {
   await page.goto('/');
   await waitForWorkspaceReady(page);
@@ -121,8 +202,58 @@ test('reopens the app shell after the network is disconnected', async ({ page, c
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Mission Control' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('complementary').getByRole('button', { name: 'Mission Control', exact: true })).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('Saved locally')).toBeVisible();
+});
+
+test('exports from one clean browser profile and restores into another', async ({ browser, page }) => {
+  // Profile A starts clean and creates a record that must survive export.
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Name').fill('Cross-profile transfer mission');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cross-profile transfer mission' })).toBeVisible();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  let json = '';
+  for await (const chunk of stream!) json += chunk.toString();
+  const exportedBackup = JSON.parse(json);
+  expect(exportedBackup.format).toBe('mission-os-backup');
+  expect(exportedBackup.data.tasks.some((task: { title: string }) => task.title === 'Cross-profile transfer mission')).toBe(true);
+
+  // Profile B is a genuinely separate browser context with separate storage.
+  const cleanProfile = await browser.newContext();
+  try {
+    const cleanPage = await cleanProfile.newPage();
+    await cleanPage.goto('/');
+    await waitForWorkspaceReady(cleanPage);
+    await openNavigation(cleanPage);
+    await cleanPage.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+    cleanPage.once('dialog', dialog => dialog.accept());
+    await cleanPage.locator('input[type="file"]').setInputFiles({
+      name: 'mission-os-cross-profile-backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(exportedBackup)),
+    });
+    await expect(cleanPage.getByText('Backup restored')).toBeVisible();
+    await waitForWorkspaceReady(cleanPage);
+
+    await cleanPage.reload();
+    await waitForWorkspaceReady(cleanPage);
+    await openNavigation(cleanPage);
+    await cleanPage.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+    await expect(cleanPage.locator('.mission-list-main').getByText('Cross-profile transfer mission', { exact: true })).toBeVisible();
+  } finally {
+    await cleanProfile.close();
+  }
 });
 
 test('restores a JSON backup and persists the restored workspace', async ({ page }) => {

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadWorkspace, saveWorkspace } from '../src/lib/storage';
+import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue } from '../src/lib/storage';
 
 const DB_NAME = 'mission-os-local';
 const STORE = 'workspace';
@@ -79,4 +79,38 @@ describe('Mission OS local workspace storage', () => {
     expect(result.mode).toBe('localStorage');
     expect(result.value).toEqual(value);
   });
+  
+  it('recovers from an unreadable IndexedDB store using the localStorage mirror and reports recovery', async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(DB_NAME);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error('Database deletion was blocked'));
+    });
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('unexpected-store');
+      request.onsuccess = () => { request.result.close(); resolve(); };
+      request.onerror = () => reject(request.error);
+    });
+
+    const mirror = { tasks: [{ id: 'safe-copy' }], pages: [], source: 'local-mirror' };
+    localStorage.setItem('workspace', JSON.stringify(mirror));
+
+    const result = await loadWorkspace('workspace', () => readLegacy('workspace'));
+
+    expect(result.mode).toBe('localStorage');
+    expect(result.value).toEqual(mirror);
+    expect(result.recoveredFromIndexedDbError).toBe(true);
+  });
+
+  it('preserves the first corrupt legacy snapshot without overwriting it', () => {
+    const corrupt = '{broken json';
+    expect(preserveCorruptLegacyValue('workspace', corrupt)).toBe(true);
+    expect(localStorage.getItem('workspace-corrupt-recovery')).toBe(corrupt);
+
+    expect(preserveCorruptLegacyValue('workspace', '{"later":"snapshot"}')).toBe(true);
+    expect(localStorage.getItem('workspace-corrupt-recovery')).toBe(corrupt);
+  });
+
 });

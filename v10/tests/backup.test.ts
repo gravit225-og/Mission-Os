@@ -1,7 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { extractBackupPayload } from '../src/lib/backup';
+import { extractBackupPayload, CURRENT_WORKSPACE_SCHEMA_VERSION } from '../src/lib/backup';
+import { migrateWorkspacePayload } from '../src/lib/workspaceMigrations';
+
+const completeWorkspace = {
+  tasks: [{ id: 'task-1', title: 'Review backup', projectId: 'project-1' }],
+  projects: [{ id: 'project-1', name: 'Starlift' }],
+  goals: [{ id: 'goal-1', title: 'Build foundations', milestones: [{ id: 'milestone-1', title: 'Protect data', done: false }] }],
+  entries: [{ id: 'entry-1', title: 'Learning note', content: 'Keep source material.' }],
+  pages: [{ id: 'page-1', title: 'Aerospace notes', linkedPageIds: ['page-2'] }, { id: 'page-2', title: 'Orbital mechanics' }],
+  habits: [{ id: 'habit-1', name: 'Study', doneDates: [] }],
+  trackers: [{ id: 'tracker-1', name: 'Reading', entries: [{ date: '2026-01-01', value: 2 }] }],
+  databases: [{
+    id: 'database-1',
+    name: 'Experiments',
+    properties: [{ id: 'relation-1', name: 'Related project', type: 'relation', relationDatabaseId: 'database-2', options: [] }],
+    records: [{ id: 'record-1', values: { 'relation-1': ['record-2'] } }],
+  }, {
+    id: 'database-2',
+    name: 'Projects',
+    properties: [{ id: 'name-1', name: 'Name', type: 'text', options: [] }],
+    records: [{ id: 'record-2', values: { 'name-1': 'Starlift' } }],
+  }],
+  xp: 120,
+};
 
 describe('Mission OS backup validation', () => {
+  it('accepts a version 1 backup containing all eight collections and preserves relationships', () => {
+    const payload = extractBackupPayload({
+      format: 'mission-os-backup',
+      version: 1,
+      schemaVersion: CURRENT_WORKSPACE_SCHEMA_VERSION,
+      data: completeWorkspace,
+    });
+    expect(payload).toEqual(completeWorkspace);
+    expect(payload.databases).toEqual(completeWorkspace.databases);
+    expect(payload.goals).toEqual(completeWorkspace.goals);
+  });
+
   it('accepts a version 1 backup envelope and returns its workspace payload', () => {
     const payload = { tasks: [{ id: 't1' }], pages: [{ id: 'p1' }], xp: 12 };
     expect(extractBackupPayload({ format: 'mission-os-backup', version: 1, data: payload })).toEqual(payload);
@@ -10,6 +45,18 @@ describe('Mission OS backup validation', () => {
   it('accepts the legacy raw workspace shape', () => {
     const payload = { tasks: [], pages: [] };
     expect(extractBackupPayload(payload)).toEqual(payload);
+  });
+
+  it('migrates unversioned legacy backups through the schema 0 to 1 registry entry', () => {
+    const payload = { tasks: [{ id: 'legacy-task' }], pages: [], xp: 4 };
+    const migrated = extractBackupPayload(payload);
+    expect(migrated).toEqual(payload);
+    expect(migrated).not.toBe(payload);
+  });
+
+  it('rejects a migration path that has not been registered', () => {
+    const payload = { tasks: [], pages: [] };
+    expect(() => migrateWorkspacePayload(payload, 0, 2)).toThrow(/migration registered/i);
   });
 
   it.each([null, undefined, [], 'not-json-object', 42])('rejects invalid backup envelopes: %s', value => {
@@ -24,13 +71,26 @@ describe('Mission OS backup validation', () => {
     expect(() => extractBackupPayload({ format: 'mission-os-backup', version: 99, data: { tasks: [], pages: [] } })).toThrow(/version/i);
   });
 
+  it('rejects unsupported workspace schema versions', () => {
+    expect(() => extractBackupPayload({ format: 'mission-os-backup', version: 1, schemaVersion: 99, data: { tasks: [], pages: [] } })).toThrow(/schema/i);
+  });
+
   it('rejects a non-array collection before restore', () => {
     expect(() => extractBackupPayload({ tasks: [], pages: [], entries: {} })).toThrow(/entries/i);
+  });
+
+  it('rejects malformed records before restore', () => {
+    expect(() => extractBackupPayload({ tasks: [{ title: 'Missing ID' }], pages: [] })).toThrow(/record ID/i);
+    expect(() => extractBackupPayload({ tasks: [null], pages: [] })).toThrow(/record/i);
   });
 
   it('requires tasks and pages collections', () => {
     expect(() => extractBackupPayload({ tasks: [] })).toThrow(/required/i);
     expect(() => extractBackupPayload({ pages: [] })).toThrow(/required/i);
+  });
+
+  it('rejects non-finite XP values', () => {
+    expect(() => extractBackupPayload({ tasks: [], pages: [], xp: Number.NaN })).toThrow(/XP/i);
   });
 
   it('does not mutate the supplied backup object', () => {
