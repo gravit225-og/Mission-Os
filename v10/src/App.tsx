@@ -79,7 +79,7 @@ export default function App() {
   const [showCompleted,setShowCompleted] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
 
-  useEffect(()=>{let cancelled=false;loadWorkspace<State>(KEY,load).then(result=>{if(cancelled)return;setData(result.value);setStorageMode(result.mode);setStorageReady(true);});return()=>{cancelled=true;};},[]);
+  useEffect(()=>{let cancelled=false;loadWorkspace<State>(KEY,load).then(result=>{if(cancelled)return;setData(result.value);setStorageMode(result.mode);setStorageReady(true);if(result.recoveredFromIndexedDbError)setToast('Recovered your workspace from its local backup because the primary browser database could not be read. Export a backup and check your storage before continuing.');});return()=>{cancelled=true;};},[]);
   useEffect(()=>{try{if(localStorage.getItem(KEY+'-corrupt-recovery'))setToast('An unreadable local snapshot was preserved under a recovery key.');}catch{}},[]);
   useEffect(()=>{if(!storageReady)return;let cancelled=false;setPersistenceStatus('saving');saveWorkspace(KEY,data).then(mode=>{if(cancelled)return;setStorageMode(mode);setPersistenceStatus('saved');}).catch(()=>{if(cancelled)return;setPersistenceStatus('error');setToast('Storage is full. Export a backup before continuing.');});return()=>{cancelled=true;};},[data,storageReady]);
   useEffect(()=>{ if(!toast) return; const t=window.setTimeout(()=>setToast(''),2600); return ()=>window.clearTimeout(t); },[toast]);
