@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractBackupPayload, CURRENT_WORKSPACE_SCHEMA_VERSION } from '../src/lib/backup';
+import { migrateWorkspacePayload } from '../src/lib/workspaceMigrations';
 
 const completeWorkspace = {
   tasks: [{ id: 'task-1', title: 'Review backup', projectId: 'project-1' }],
@@ -44,6 +45,18 @@ describe('Mission OS backup validation', () => {
   it('accepts the legacy raw workspace shape', () => {
     const payload = { tasks: [], pages: [] };
     expect(extractBackupPayload(payload)).toEqual(payload);
+  });
+
+  it('migrates unversioned legacy backups through the schema 0 to 1 registry entry', () => {
+    const payload = { tasks: [{ id: 'legacy-task' }], pages: [], xp: 4 };
+    const migrated = extractBackupPayload(payload);
+    expect(migrated).toEqual(payload);
+    expect(migrated).not.toBe(payload);
+  });
+
+  it('rejects a migration path that has not been registered', () => {
+    const payload = { tasks: [], pages: [] };
+    expect(() => migrateWorkspacePayload(payload, 0, 2)).toThrow(/migration registered/i);
   });
 
   it.each([null, undefined, [], 'not-json-object', 42])('rejects invalid backup envelopes: %s', value => {
