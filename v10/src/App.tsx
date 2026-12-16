@@ -138,7 +138,7 @@ export default function App() {
   const deleteTask = (id:string) => update(d=>({...d,tasks:d.tasks.filter(t=>t.id!==id)}));
   const exportData = () => {
     const blob=new Blob([JSON.stringify({format:'mission-os-backup',version:1,schemaVersion:CURRENT_WORKSPACE_SCHEMA_VERSION,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='mission-os-backup.json'; a.click(); URL.revokeObjectURL(url); setRecoveryNotice(null); setToast('Backup exported');
+    const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='mission-os-backup.json'; a.click(); URL.revokeObjectURL(url); setToast('Backup exported');
   };
   const importData = async (file?:File) => {
     if(!file) return;
