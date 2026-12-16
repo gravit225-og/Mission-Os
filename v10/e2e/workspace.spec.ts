@@ -136,6 +136,13 @@ test('shows persistent recovery guidance when IndexedDB cannot be read', async (
 
   await recoveryPanel.getByRole('button', { name: 'Dismiss for now' }).click();
   await expect(recoveryPanel).toHaveCount(0);
+
+  // A dismissal is session-local. A reload re-detects the still-broken primary store.
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' })).toBeVisible();
 });
 
 test('reopens the app shell after the network is disconnected', async ({ page, context }) => {
