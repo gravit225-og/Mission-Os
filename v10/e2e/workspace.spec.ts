@@ -121,7 +121,7 @@ test('reopens the app shell after the network is disconnected', async ({ page, c
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Mission Control' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('complementary').getByRole('button', { name: 'Mission Control', exact: true })).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('Saved locally')).toBeVisible();
 });
 
