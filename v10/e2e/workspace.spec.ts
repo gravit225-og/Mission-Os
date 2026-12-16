@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 async function openNavigation(page: Page) {
   const menu = page.getByRole('button', { name: 'Open navigation' });
@@ -125,7 +125,7 @@ test('reopens the app shell after the network is disconnected', async ({ page, c
   await expect(page.getByText('Saved locally')).toBeVisible();
 });
 
-test('exports from one clean browser profile and restores into another', async ({ browser, page }: { browser: Browser; page: Page }) => {
+test('exports from one clean browser profile and restores into another', async ({ browser, page }) => {
   // Profile A starts clean and creates a record that must survive export.
   await page.goto('/');
   await waitForWorkspaceReady(page);
