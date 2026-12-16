@@ -48,7 +48,7 @@ async function writeIndexedDb<T>(key: string, value: T): Promise<void> {
 export async function loadWorkspace<T>(
   key: string,
   readLegacy: () => T,
-): Promise<{ value: T; mode: PersistenceMode }> {
+): Promise<{ value: T; mode: PersistenceMode; recoveredFromIndexedDbError?: boolean }> {
   try {
     const db = await openDatabase();
     try {
@@ -64,7 +64,9 @@ export async function loadWorkspace<T>(
       db.close();
     }
   } catch {
-    return { value: readLegacy(), mode: 'localStorage' };
+    // Keep the IndexedDB failure visible to the UI so the user knows the
+    // workspace was recovered from the localStorage mirror and can export it.
+    return { value: readLegacy(), mode: 'localStorage', recoveredFromIndexedDbError: true };
   }
 }
 
