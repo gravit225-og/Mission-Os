@@ -106,6 +106,40 @@ test('creates a custom database and property and restores it after reload', asyn
   await expect(page.getByRole('columnheader', { name: /Stage/ })).toBeVisible();
 });
 
+test('rejects a malformed backup without replacing the current workspace', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Name').fill('Keep this mission after rejected restore');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Keep this mission after rejected restore' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('mission-os-v10-workspace');
+    return raw ? JSON.parse(raw).tasks?.some((task: { title: string }) => task.title === 'Keep this mission after rejected restore') ?? false : false;
+  })).toBe(true);
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  const invalidBackup = {
+    format: 'mission-os-backup',
+    version: 1,
+    schemaVersion: 1,
+    data: { tasks: [{ id: 'bad-import', title: 'Should not be imported' }], pages: [], entries: {} },
+  };
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'malformed-mission-os-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(invalidBackup)),
+  });
+  await expect(page.locator('.toast')).toContainText('Invalid workspace collection: entries');
+  await expect(page.locator('.toast')).toContainText('Your current workspace was not changed.');
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+  await expect(page.locator('.mission-list-main').getByText('Keep this mission after rejected restore', { exact: true })).toBeVisible();
+  await expect(page.locator('.mission-list-main').getByText('Should not be imported', { exact: true })).toHaveCount(0);
+});
+
 test('shows persistent recovery guidance when IndexedDB cannot be read', async ({ page }) => {
   // Seed an incompatible IndexedDB schema before the app initializes.
   // The intact localStorage mirror should load and trigger the recovery panel.
