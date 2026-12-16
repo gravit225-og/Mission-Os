@@ -24,7 +24,11 @@ test('creates a mission and keeps it after reload', async ({ page }) => {
   await page.getByLabel('Name').fill('E2E mission persistence check');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E mission persistence check' })).toBeVisible();
-  await waitForWorkspaceReady(page);
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('mission-os-v10-workspace');
+    if (!raw) return false;
+    return JSON.parse(raw).tasks?.some((task: { title: string }) => task.title === 'E2E mission persistence check') ?? false;
+  })).toBe(true);
 
   await page.reload();
   await waitForWorkspaceReady(page);
