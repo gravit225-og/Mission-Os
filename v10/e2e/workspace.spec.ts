@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Browser, type Page } from '@playwright/test';
 
 async function openNavigation(page: Page) {
   const menu = page.getByRole('button', { name: 'Open navigation' });
@@ -123,6 +123,56 @@ test('reopens the app shell after the network is disconnected', async ({ page, c
   await page.reload();
   await expect(page.getByRole('complementary').getByRole('button', { name: 'Mission Control', exact: true })).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('Saved locally')).toBeVisible();
+});
+
+test('exports from one clean browser profile and restores into another', async ({ browser, page }: { browser: Browser; page: Page }) => {
+  // Profile A starts clean and creates a record that must survive export.
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Name').fill('Cross-profile transfer mission');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cross-profile transfer mission' })).toBeVisible();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  let json = '';
+  for await (const chunk of stream!) json += chunk.toString();
+  const exportedBackup = JSON.parse(json);
+  expect(exportedBackup.format).toBe('mission-os-backup');
+  expect(exportedBackup.data.tasks.some((task: { title: string }) => task.title === 'Cross-profile transfer mission')).toBe(true);
+
+  // Profile B is a genuinely separate browser context with separate storage.
+  const cleanProfile = await browser.newContext();
+  try {
+    const cleanPage = await cleanProfile.newPage();
+    await cleanPage.goto('/');
+    await waitForWorkspaceReady(cleanPage);
+    await openNavigation(cleanPage);
+    await cleanPage.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+    cleanPage.once('dialog', dialog => dialog.accept());
+    await cleanPage.locator('input[type="file"]').setInputFiles({
+      name: 'mission-os-cross-profile-backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(exportedBackup)),
+    });
+    await expect(cleanPage.getByText('Backup restored')).toBeVisible();
+    await waitForWorkspaceReady(cleanPage);
+
+    await cleanPage.reload();
+    await waitForWorkspaceReady(cleanPage);
+    await openNavigation(cleanPage);
+    await cleanPage.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+    await expect(cleanPage.locator('.mission-list-main').getByText('Cross-profile transfer mission', { exact: true })).toBeVisible();
+  } finally {
+    await cleanProfile.close();
+  }
 });
 
 test('restores a JSON backup and persists the restored workspace', async ({ page }) => {
