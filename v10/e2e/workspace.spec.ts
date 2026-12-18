@@ -373,6 +373,10 @@ test('quick capture stores ideas with tags and knowledge pages with initial cont
     return entries.some((entry: { title: string; type: string; tags: string[] }) =>
       entry.title === 'E2E connected capture idea' && entry.type === 'Idea' && entry.tags.includes('research') && entry.tags.length === 2);
   })).toBe(true);
+  const search = page.getByPlaceholder('Search everything...');
+  await search.fill('research');
+  await expect(page.getByRole('button', { name: /E2E connected capture idea/ })).toBeVisible();
+  await search.fill('');
 
   await page.getByRole('button', { name: /quick add/i }).click();
   await page.getByLabel('Capture as').selectOption('page');
