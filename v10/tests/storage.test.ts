@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue } from '../src/lib/storage';
+import { validateStoredWorkspace } from '../src/lib/backup';
 
 const DB_NAME = 'mission-os-local';
 const STORE = 'workspace';
@@ -102,6 +103,45 @@ describe('Mission OS local workspace storage', () => {
     expect(result.mode).toBe('localStorage');
     expect(result.value).toEqual(mirror);
     expect(result.recoveredFromIndexedDbError).toBe(true);
+  });
+
+  it('rejects a readable but malformed IndexedDB snapshot and preserves it while using the local mirror', async () => {
+    const malformed = { tasks: {}, pages: [] };
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, 'readwrite');
+      transaction.objectStore(STORE).put(malformed, 'workspace');
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    db.close();
+
+    const mirror = { tasks: [{ id: 'mirror-task' }], pages: [], projects: [], goals: [], entries: [], habits: [], trackers: [], databases: [], xp: 0 };
+    localStorage.setItem('workspace', JSON.stringify(mirror));
+
+    const result = await loadWorkspace('workspace', () => readLegacy('workspace'), validateStoredWorkspace);
+
+    expect(result.mode).toBe('localStorage');
+    expect(result.value).toEqual(mirror);
+    expect(result.recoveredFromIndexedDbError).toBe(true);
+    expect(await readIndexedDb('workspace')).toEqual(malformed);
+  });
+
+  it('keeps writes on the localStorage mirror while primary storage is in recovery mode', async () => {
+    const original = { tasks: [{ id: 'primary-copy' }], pages: [] };
+    await saveWorkspace('workspace', original);
+    const next = { tasks: [{ id: 'new-mirror-copy' }], pages: [] };
+
+    await expect(saveWorkspace('workspace', next, { preferLocalStorage: true })).resolves.toBe('localStorage');
+
+    expect(JSON.parse(localStorage.getItem('workspace')!)).toEqual(next);
+    expect(await readIndexedDb('workspace')).toEqual(original);
   });
 
   it('preserves the first corrupt legacy snapshot without overwriting it', () => {
