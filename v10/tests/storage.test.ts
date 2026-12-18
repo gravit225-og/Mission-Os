@@ -28,8 +28,18 @@ async function readIndexedDb(key: string): Promise<unknown> {
   }
 }
 
-beforeEach(() => {
+async function deleteTestDatabase() {
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(DB_NAME);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('Test database deletion was blocked'));
+  });
+}
+
+beforeEach(async () => {
   localStorage.clear();
+  await deleteTestDatabase();
 });
 
 afterEach(() => {
