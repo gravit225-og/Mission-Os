@@ -2,6 +2,9 @@ export type PersistenceMode = 'indexeddb' | 'localStorage';
 
 const DATABASE_NAME = 'mission-os-local';
 const DATABASE_VERSION = 1;
+
+export type WorkspaceValidator<T> = (value: unknown) => T;
+export type SaveWorkspaceOptions = { preferLocalStorage?: boolean };
 const STORE_NAME = 'workspace';
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -17,9 +20,33 @@ function openDatabase(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_NAME);
       }
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error('Could not open local database.'));
-    request.onblocked = () => reject(new Error('Local database upgrade is blocked by another tab.'));
+    let settled = false;
+    request.onsuccess = () => {
+      if (settled) {
+        request.result.close();
+        return;
+      }
+      settled = true;
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      if (settled) return;
+      settled = true;
+      reject(request.error || new Error('Could not open local database.'));
+    };
+    request.onblocked = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('Local database upgrade is blocked by another tab.'));
+    };
+  });
+}
+
+function transactionDone(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error || new Error('Local database transaction failed.'));
+    transaction.onabort = () => reject(transaction.error || new Error('Local database transaction was interrupted.'));
   });
 }
 
@@ -34,12 +61,9 @@ async function writeIndexedDb<T>(key: string, value: T): Promise<void> {
   const db = await openDatabase();
   try {
     const transaction = db.transaction(STORE_NAME, 'readwrite');
+    const done = transactionDone(transaction);
     transaction.objectStore(STORE_NAME).put(value, key);
-    await new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error || new Error('Local save failed.'));
-      transaction.onabort = () => reject(transaction.error || new Error('Local save was interrupted.'));
-    });
+    await done;
   } finally {
     db.close();
   }
@@ -48,25 +72,36 @@ async function writeIndexedDb<T>(key: string, value: T): Promise<void> {
 export async function loadWorkspace<T>(
   key: string,
   readLegacy: () => T,
+  validate?: WorkspaceValidator<T>,
 ): Promise<{ value: T; mode: PersistenceMode; recoveredFromIndexedDbError?: boolean }> {
   try {
     const db = await openDatabase();
     try {
       const transaction = db.transaction(STORE_NAME, 'readonly');
+      const done = transactionDone(transaction);
       const saved = await idbRequest<T | undefined>(transaction.objectStore(STORE_NAME).get(key));
-      if (saved !== undefined) return { value: saved, mode: 'indexeddb' };
+      await done;
+      if (saved !== undefined) {
+        return { value: validate ? validate(saved) : saved, mode: 'indexeddb' };
+      }
 
       // One-time, non-destructive migration from the previous localStorage workspace.
       const legacy = readLegacy();
-      await writeIndexedDb(key, legacy);
-      return { value: legacy, mode: 'indexeddb' };
+      const value = validate ? validate(legacy) : legacy;
+      await writeIndexedDb(key, value);
+      return { value, mode: 'indexeddb' };
     } finally {
       db.close();
     }
   } catch {
     // Keep the IndexedDB failure visible to the UI so the user knows the
     // workspace was recovered from the localStorage mirror and can export it.
-    return { value: readLegacy(), mode: 'localStorage', recoveredFromIndexedDbError: true };
+    const legacy = readLegacy();
+    return {
+      value: validate ? validate(legacy) : legacy,
+      mode: 'localStorage',
+      recoveredFromIndexedDbError: true,
+    };
   }
 }
 
@@ -74,18 +109,24 @@ async function removeIndexedDbValue(key: string): Promise<void> {
   const db = await openDatabase();
   try {
     const transaction = db.transaction(STORE_NAME, 'readwrite');
+    const done = transactionDone(transaction);
     transaction.objectStore(STORE_NAME).delete(key);
-    await new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error || new Error('Could not clear stale local copy.'));
-      transaction.onabort = () => reject(transaction.error || new Error('Could not clear stale local copy.'));
-    });
+    await done;
   } finally {
     db.close();
   }
 }
 
-async function saveWorkspaceNow<T>(key: string, value: T): Promise<PersistenceMode> {
+async function saveWorkspaceNow<T>(key: string, value: T, options: SaveWorkspaceOptions = {}): Promise<PersistenceMode> {
+  if (options.preferLocalStorage) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return 'localStorage';
+    } catch {
+      throw new Error('Could not save this workspace in browser storage. Export a backup before continuing.');
+    }
+  }
+
   try {
     await writeIndexedDb(key, value);
     // Keep a best-effort recovery mirror for browsers with storage eviction or DB trouble.
@@ -110,8 +151,8 @@ async function saveWorkspaceNow<T>(key: string, value: T): Promise<PersistenceMo
 // Serialize writes so a slower earlier IndexedDB open cannot overwrite a newer snapshot.
 let writeQueue: Promise<void> = Promise.resolve();
 
-export function saveWorkspace<T>(key: string, value: T): Promise<PersistenceMode> {
-  const pending = writeQueue.then(() => saveWorkspaceNow(key, value));
+export function saveWorkspace<T>(key: string, value: T, options: SaveWorkspaceOptions = {}): Promise<PersistenceMode> {
+  const pending = writeQueue.then(() => saveWorkspaceNow(key, value, options));
   writeQueue = pending.then(() => undefined, () => undefined);
   return pending;
 }
