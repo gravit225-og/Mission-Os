@@ -1,0 +1,17 @@
+export type TaskStatus = 'Inbox' | 'Not started' | 'In progress' | 'Waiting' | 'Completed';
+export type Priority = 'Low' | 'Medium' | 'High' | 'Critical';
+export type Task = { id:string; title:string; notes:string; status:TaskStatus; priority:Priority; due:string; projectId:string; created:string; completedAt?:string };
+export type Project = { id:string; name:string; description:string; status:'Active'|'Paused'|'Completed'; color:string; created:string };
+export type Entry = { id:string; title:string; content:string; type:string; date:string; tags:string[] };
+export type BlockType = 'paragraph'|'heading'|'bullet'|'numbered'|'quote'|'code';
+export type ContentBlock = { id:string; type:BlockType; text:string };
+export type Page = { id:string; title:string; content:string; updated:string; favorite:boolean; blocks?:ContentBlock[]; parentId?:string|null; linkedPageIds?:string[] };
+export type Habit = { id:string; name:string; frequency:string; doneDates:string[] };
+export type Tracker = { id:string; name:string; unit:string; target:number; entries:{date:string;value:number}[] };
+export type Goal = { id:string; title:string; description:string; targetDate:string; status:'Active'|'Paused'|'Completed'; milestones:{id:string;title:string;done:boolean}[]; created:string };
+export type DbPropertyType = 'text'|'number'|'date'|'select'|'checkbox'|'relation'|'rollup';
+export type DbProperty = {id:string;name:string;type:DbPropertyType;options:string[];relationDatabaseId?:string;relationPropertyId?:string;aggregate?:'count'|'sum'|'average';rollupTargetPropertyId?:string};
+export type DbRecord = {id:string;values:Record<string,string|number|boolean|string[]>};
+export type DbSavedView = {id:string;name:string;filter:string;sortId:string;sortDirection:'asc'|'desc';view:'table'|'board'};
+export type Database = {id:string;name:string;description:string;properties:DbProperty[];records:DbRecord[];view:'table'|'board';savedViews?:DbSavedView[];created:string};
+export type State = { tasks:Task[]; projects:Project[]; goals:Goal[]; entries:Entry[]; pages:Page[]; habits:Habit[]; trackers:Tracker[]; databases:Database[]; xp:number };
