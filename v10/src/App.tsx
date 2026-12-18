@@ -13,23 +13,7 @@ import {
   Star, Link2, Heading2, List, ListOrdered, Quote, Code2, ChevronUp, FilePlus2
 } from 'lucide-react';
 
-type TaskStatus = 'Inbox' | 'Not started' | 'In progress' | 'Waiting' | 'Completed';
-type Priority = 'Low' | 'Medium' | 'High' | 'Critical';
-type Task = { id:string; title:string; notes:string; status:TaskStatus; priority:Priority; due:string; projectId:string; created:string; completedAt?:string };
-type Project = { id:string; name:string; description:string; status:'Active'|'Paused'|'Completed'; color:string; created:string };
-type Entry = { id:string; title:string; content:string; type:string; date:string; tags:string[] };
-type BlockType = 'paragraph'|'heading'|'bullet'|'numbered'|'quote'|'code';
-type ContentBlock = { id:string; type:BlockType; text:string };
-type Page = { id:string; title:string; content:string; updated:string; favorite:boolean; blocks?:ContentBlock[]; parentId?:string|null; linkedPageIds?:string[] };
-type Habit = { id:string; name:string; frequency:string; doneDates:string[] };
-type Tracker = { id:string; name:string; unit:string; target:number; entries:{date:string;value:number}[] };
-type Goal = { id:string; title:string; description:string; targetDate:string; status:'Active'|'Paused'|'Completed'; milestones:{id:string;title:string;done:boolean}[]; created:string };
-type DbPropertyType = 'text'|'number'|'date'|'select'|'checkbox'|'relation'|'rollup';
-type DbProperty = {id:string;name:string;type:DbPropertyType;options:string[];relationDatabaseId?:string;relationPropertyId?:string;aggregate?:'count'|'sum'|'average';rollupTargetPropertyId?:string};
-type DbRecord = {id:string;values:Record<string,string|number|boolean|string[]>};
-type DbSavedView = {id:string;name:string;filter:string;sortId:string;sortDirection:'asc'|'desc';view:'table'|'board'};
-type Database = {id:string;name:string;description:string;properties:DbProperty[];records:DbRecord[];view:'table'|'board';savedViews?:DbSavedView[];created:string};
-type State = { tasks:Task[]; projects:Project[]; goals:Goal[]; entries:Entry[]; pages:Page[]; habits:Habit[]; trackers:Tracker[]; databases:Database[]; xp:number };
+import type { TaskStatus, Priority, Task, Project, Entry, BlockType, ContentBlock, Page, Habit, Tracker, Goal, DbPropertyType, DbProperty, DbRecord, DbSavedView, Database, State } from './domain/types';
 const KEY = 'mission-os-v10-workspace';
 const today = () => new Date().toISOString().slice(0,10);
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
