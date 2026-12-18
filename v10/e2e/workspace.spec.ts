@@ -270,8 +270,9 @@ test('exports from one clean browser profile and restores into another', async (
   await page.goto('/');
   await waitForWorkspaceReady(page);
   await page.getByRole('button', { name: /quick add/i }).click();
-  await page.getByLabel('Name').fill('Cross-profile transfer mission');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByLabel('Capture as').selectOption('mission');
+  await page.getByLabel('Mission title').fill('Cross-profile transfer mission');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Cross-profile transfer mission' })).toBeVisible();
   await waitForWorkspaceReady(page);
   await openNavigation(page);
