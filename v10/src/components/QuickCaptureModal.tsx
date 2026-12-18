@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { X, Plus, Compass, ChevronDown } from 'lucide-react';
+import { X, Plus } from 'lucide-react';
 import type { Project, Priority } from '../domain/types';
 import { createCaptureCommand, type CaptureKind } from '../domain/capture';
 
