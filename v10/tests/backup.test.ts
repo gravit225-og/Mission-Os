@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractBackupPayload, CURRENT_WORKSPACE_SCHEMA_VERSION } from '../src/lib/backup';
+import { extractBackupPayload, validateStoredWorkspace, CURRENT_WORKSPACE_SCHEMA_VERSION } from '../src/lib/backup';
 import { migrateWorkspacePayload } from '../src/lib/workspaceMigrations';
 
 const completeWorkspace = {
@@ -91,6 +91,30 @@ describe('Mission OS backup validation', () => {
 
   it('rejects non-finite XP values', () => {
     expect(() => extractBackupPayload({ tasks: [], pages: [], xp: Number.NaN })).toThrow(/XP/i);
+  });
+
+  it('rejects readable but malformed stored database structures', () => {
+    const malformed = {
+      tasks: [], pages: [], databases: [{
+        id: 'db-1',
+        name: 'Experiments',
+        properties: [{ id: 'p-1', name: 'Value', type: 'number' }],
+        records: [{ id: 'r-1', values: null }],
+      }],
+    };
+    expect(() => validateStoredWorkspace(malformed)).toThrow(/stored database record/i);
+  });
+
+  it('rejects invalid relation graphs in stored workspace snapshots', () => {
+    const malformed = {
+      tasks: [], pages: [], databases: [{
+        id: 'db-1',
+        name: 'Experiments',
+        properties: [{ id: 'relation-1', name: 'Related', type: 'relation', relationDatabaseId: 'missing-db' }],
+        records: [],
+      }],
+    };
+    expect(() => validateStoredWorkspace(malformed)).toThrow(/relationships are invalid/i);
   });
 
   it('does not mutate the supplied backup object', () => {

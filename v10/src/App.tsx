@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue, type PersistenceMode } from './lib/storage';
-import { extractBackupPayload, CURRENT_WORKSPACE_SCHEMA_VERSION } from './lib/backup';
+import { extractBackupPayload, validateStoredWorkspace, CURRENT_WORKSPACE_SCHEMA_VERSION } from './lib/backup';
 import { calculateRollup, validateDatabaseGraph, type IntegrityDatabase } from './lib/database';
 import CloudSettings from './components/CloudSettings';
 import {
@@ -42,7 +42,7 @@ function load():State {
     const parsed = JSON.parse(raw);
     const pages=(parsed.pages||[]).map((p:Page)=>({...p,blocks:p.blocks?.length?p.blocks:[{id:uid(),type:'paragraph' as BlockType,text:p.content||''}],parentId:p.parentId||null,linkedPageIds:p.linkedPageIds||[]}));
     const databases=(parsed.databases||[]).map((d:Database)=>({...d,savedViews:d.savedViews||[],properties:(d.properties||[]).map(p=>({...p,options:p.options||[]}))}));
-    return {...empty,...parsed,pages,databases};
+    return validateStoredWorkspace<State>({...empty,...parsed,pages,databases});
   } catch {
     if (raw) preserveCorruptLegacyValue(KEY, raw);
     return empty;
@@ -80,9 +80,9 @@ export default function App() {
   const [showCompleted,setShowCompleted] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
 
-  useEffect(()=>{let cancelled=false;loadWorkspace<State>(KEY,load).then(result=>{if(cancelled)return;setData(result.value);setStorageMode(result.mode);setStorageReady(true);if(result.recoveredFromIndexedDbError)setRecoveryNotice(current=>current?current+' The primary browser database could not be read, so the local backup was loaded.':'The primary browser database could not be read, so Mission OS loaded the local backup instead. Export a backup and check your storage before continuing.');});return()=>{cancelled=true;};},[]);
+  useEffect(()=>{let cancelled=false;loadWorkspace<State>(KEY,load,validateStoredWorkspace).then(result=>{if(cancelled)return;setData(result.value);setStorageMode(result.mode);setStorageReady(true);if(result.recoveredFromIndexedDbError)setRecoveryNotice(current=>current?current+' The primary browser database could not be read, so the local backup was loaded.':'The primary browser database could not be read, so Mission OS loaded the local backup instead. Export a backup and check your storage before continuing.');});return()=>{cancelled=true;};},[]);
   useEffect(()=>{try{if(localStorage.getItem(KEY+'-corrupt-recovery'))setRecoveryNotice(current=>current?current+' An unreadable local snapshot was also preserved.':'An unreadable local snapshot was preserved separately and was not loaded. Export your current workspace backup before making storage changes.');}catch{}},[]);
-  useEffect(()=>{if(!storageReady)return;let cancelled=false;setPersistenceStatus('saving');saveWorkspace(KEY,data).then(mode=>{if(cancelled)return;setStorageMode(mode);setPersistenceStatus('saved');}).catch(()=>{if(cancelled)return;setPersistenceStatus('error');setToast('Storage is full. Export a backup before continuing.');});return()=>{cancelled=true;};},[data,storageReady]);
+  useEffect(()=>{if(!storageReady)return;let cancelled=false;setPersistenceStatus('saving');saveWorkspace(KEY,data,{preferLocalStorage:storageMode==='localStorage'}).then(mode=>{if(cancelled)return;setStorageMode(mode);setPersistenceStatus('saved');}).catch(()=>{if(cancelled)return;setPersistenceStatus('error');setToast('Storage is full. Export a backup before continuing.');});return()=>{cancelled=true;};},[data,storageReady,storageMode]);
   useEffect(()=>{ if(!toast) return; const t=window.setTimeout(()=>setToast(''),2600); return ()=>window.clearTimeout(t); },[toast]);
 
   const update = (fn:(d:State)=>State) => setData(d=>fn(d));
