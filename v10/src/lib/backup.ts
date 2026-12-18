@@ -1,4 +1,5 @@
 import { migrateWorkspacePayload } from './workspaceMigrations';
+import { validateDatabaseGraph, type IntegrityDatabase } from './database';
 
 export type BackupPayload = Record<string, unknown> & {
   tasks: unknown[];
@@ -71,4 +72,69 @@ export function extractBackupPayload(parsed: unknown): BackupPayload {
   }
 
   return migrateWorkspacePayload(payload as BackupPayload, sourceSchemaVersion, CURRENT_WORKSPACE_SCHEMA_VERSION);
+}
+
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Validate data read from the primary browser store before the app trusts it.
+ * This is intentionally non-mutating: a rejected IndexedDB snapshot remains
+ * untouched so recovery can use the localStorage mirror instead.
+ */
+export function validateStoredWorkspace<T>(value: unknown): T {
+  const payload = extractBackupPayload(value);
+  const databases = payload.databases;
+  if (databases !== undefined) {
+    if (!Array.isArray(databases)) {
+      throw new Error('Invalid stored workspace databases collection');
+    }
+
+    for (const [databaseIndex, database] of databases.entries()) {
+      if (!isObjectRecord(database) ||
+          typeof database.id !== 'string' || !database.id.trim() ||
+          typeof database.name !== 'string' ||
+          !Array.isArray(database.properties) ||
+          !Array.isArray(database.records)) {
+        throw new Error('Invalid stored database at position ' + databaseIndex);
+      }
+
+      for (const [propertyIndex, property] of database.properties.entries()) {
+        if (!isObjectRecord(property) ||
+            typeof property.id !== 'string' || !property.id.trim() ||
+            typeof property.name !== 'string' ||
+            !['text', 'number', 'date', 'select', 'checkbox', 'relation', 'rollup'].includes(String(property.type))) {
+          throw new Error('Invalid stored database property at position ' + propertyIndex);
+        }
+      }
+
+      for (const [recordIndex, record] of database.records.entries()) {
+        if (!isObjectRecord(record) ||
+            typeof record.id !== 'string' || !record.id.trim() ||
+            !isObjectRecord(record.values)) {
+          throw new Error('Invalid stored database record at position ' + recordIndex);
+        }
+        for (const [propertyId, fieldValue] of Object.entries(record.values)) {
+          const validValue =
+            typeof fieldValue === 'string' ||
+            typeof fieldValue === 'boolean' ||
+            (typeof fieldValue === 'number' && Number.isFinite(fieldValue)) ||
+            (Array.isArray(fieldValue) && fieldValue.every(item => typeof item === 'string'));
+          if (!validValue) {
+            throw new Error('Invalid stored database value for property ' + propertyId);
+          }
+        }
+      }
+    }
+
+    const issues = validateDatabaseGraph(databases as unknown as IntegrityDatabase[]);
+    if (issues.length) {
+      throw new Error('Stored workspace database relationships are invalid: ' +
+        issues.slice(0, 3).map(issue => issue.message).join(' '));
+    }
+  }
+
+  return value as T;
 }
