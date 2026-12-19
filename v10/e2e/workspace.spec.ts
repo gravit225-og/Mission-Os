@@ -42,11 +42,12 @@ test('captures a journal entry and keeps it after reload', async ({ page }) => {
   await page.goto('/');
   await waitForWorkspaceReady(page);
   await openJournal(page);
-  await page.getByRole('button', { name: 'Capture entry' }).click();
-  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Quick capture', exact: true })).toBeVisible();
-  await page.getByLabel('Title').fill('E2E journal persistence check');
-  await page.getByLabel('Your thoughts').fill('A browser test verified journal capture.');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await expect(page.getByRole('dialog', { name: 'Quick capture' })).toBeVisible();
+  await page.getByLabel('Capture as').selectOption('journal');
+  await page.getByLabel('Title (optional)').fill('E2E journal persistence check');
+  await page.getByLabel('Your content').fill('A browser test verified journal capture.');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E journal persistence check' })).toBeVisible();
   await waitForWorkspaceReady(page);
 
@@ -384,7 +385,7 @@ test('quick capture stores ideas with tags and knowledge pages with initial cont
   await page.getByLabel('Your content').fill('Initial content should be saved in the first block.');
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await waitForWorkspaceReady(page);
-  await expect(page.getByRole('heading', { name: 'E2E captured knowledge page' })).toBeVisible();
+  await expect(page.locator('.page-title-input')).toHaveValue('E2E captured knowledge page');
   await expect.poll(() => page.evaluate(() => {
     const raw = localStorage.getItem('mission-os-v10-workspace');
     const pages = raw ? JSON.parse(raw).pages || [] : [];
@@ -477,7 +478,7 @@ test('creates and reopens a cross-pillar connection', async ({ page }) => {
   await waitForWorkspaceReady(page);
   await openNavigation(page);
   await page.getByRole('complementary').getByRole('button', { name: 'Connections' }).click();
-  await expect(page.getByRole('heading', { name: 'Connections' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible();
   await page.getByLabel('From').selectOption({ label: 'Mission · Connection test mission' });
   await page.getByLabel('Relationship').selectOption('informs');
   await page.getByLabel('To').selectOption({ label: 'Memory source · Connection test research source' });
