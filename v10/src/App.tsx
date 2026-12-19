@@ -2,6 +2,7 @@ import QuickCaptureModal from './components/QuickCaptureModal';
 import LifeTimeline from './components/LifeTimeline';
 import MemoryLibrary from './components/MemoryLibrary';
 import Connections from './components/Connections';
+import RecordDetail from './components/RecordDetail';
 import type { CaptureCommand } from './domain/capture';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue, type PersistenceMode } from './lib/storage';
@@ -67,6 +68,7 @@ export default function App() {
   const [searchOpen,setSearchOpen] = useState(false);
   const [modal,setModal] = useState<'task'|'project'|'entry'|'page'|'habit'|'tracker'|'goal'|null>(null);
   const [selectedPage,setSelectedPage] = useState<string|null>(null);
+  const [selectedRecord,setSelectedRecord] = useState<{type:ConnectionEntityType;id:string}|null>(null);
   const [toast,setToast] = useState('');
   const [recoveryNotice,setRecoveryNotice] = useState<string|null>(null);
   const [showCompleted,setShowCompleted] = useState(false);
@@ -197,14 +199,15 @@ export default function App() {
     }
     if(importRef.current) importRef.current.value='';
   };
+  const openRecord = (type:ConnectionEntityType,id:string) => { setSelectedRecord({type,id}); setActive('Record detail'); setMobileOpen(false); };
   const searchResults = useMemo(()=>{
     const q=query.trim().toLowerCase(); if(!q) return [];
     return [
-      ...data.tasks.filter(x=>(x.title+' '+x.notes+' '+x.status+' '+x.priority).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Mission',action:()=>setActive('Missions')})),
-      ...data.projects.filter(x=>(x.name+' '+x.description+' '+x.status).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Project',action:()=>setActive('Projects')})),
-      ...data.sources.filter(x=>(x.title+' '+x.url+' '+x.notes+' '+(x.tags||[]).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Source',action:()=>setActive('Memory')})),
-      ...data.entries.filter(x=>(x.title+' '+x.content+' '+(x.tags||[]).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Journal',action:()=>setActive('Journal')})),
-      ...data.goals.filter(x=>(x.title+' '+x.description+' '+x.milestones.map(m=>m.title).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Goal',action:()=>setActive('Goals')})),
+      ...data.tasks.filter(x=>(x.title+' '+x.notes+' '+x.status+' '+x.priority).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Mission',action:()=>openRecord('mission',x.id)})),
+      ...data.projects.filter(x=>(x.name+' '+x.description+' '+x.status).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Project',action:()=>openRecord('project',x.id)})),
+      ...data.sources.filter(x=>(x.title+' '+x.url+' '+x.notes+' '+(x.tags||[]).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Source',action:()=>openRecord('source',x.id)})),
+      ...data.entries.filter(x=>(x.title+' '+x.content+' '+(x.tags||[]).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Journal',action:()=>openRecord('journal',x.id)})),
+      ...data.goals.filter(x=>(x.title+' '+x.description+' '+x.milestones.map(m=>m.title).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Goal',action:()=>openRecord('goal',x.id)})),
       ...data.habits.filter(x=>(x.name+' '+x.frequency).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Habit',action:()=>setActive('Trackers')})),
       ...data.trackers.filter(x=>(x.name+' '+x.unit+' '+x.entries.map(entry=>String(entry.value)).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Tracker',action:()=>setActive('Trackers')})),
       ...data.pages.filter(x=>(x.title+' '+x.content+' '+(x.blocks||[]).map(b=>b.text).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Page',action:()=>{setActive('Knowledge');setSelectedPage(x.id);}})),
@@ -236,7 +239,8 @@ export default function App() {
         {active==='Calendar'&&<CalendarView data={data}/>}
         {active==='Journal'&&<Journal data={data} onAdd={()=>openAdd('entry')} onDelete={id=>update(d=>({...d,entries:d.entries.filter(e=>e.id!==id)}))}/>}
         {active==='Life timeline'&&<LifeTimeline data={data}/> }
-        {active==='Connections'&&<Connections data={data} onAdd={addConnection} onDelete={deleteConnection} onNavigate={(type,id)=>{const destinations:Record<ConnectionEntityType,string>={mission:'Missions',project:'Projects',goal:'Goals',journal:'Journal',page:'Knowledge',source:'Memory'};setActive(destinations[type]);if(type==='page')setSelectedPage(id);}}/>}
+        {active==='Connections'&&<Connections data={data} onAdd={addConnection} onDelete={deleteConnection} onNavigate={openRecord}/>}
+        {active==='Record detail'&&selectedRecord&&<RecordDetail data={data} recordType={selectedRecord.type} recordId={selectedRecord.id} onBack={()=>setActive('Connections')} onNavigate={openRecord}/ >}
         {active==='Memory'&&<MemoryLibrary sources={data.sources} onAdd={()=>setCaptureOpen(true)} onDelete={id=>update(d=>({...d,sources:d.sources.filter(source=>source.id!==id)}))}/>}
         {active==='Knowledge'&&<Knowledge data={data} selectedPage={currentPage} onAdd={()=>openAdd('page')} onSelect={setSelectedPage} onSave={(id,patch)=>update(d=>({...d,pages:d.pages.map(p=>p.id===id?{...p,...patch,updated:new Date().toISOString()}:p)}))} onDelete={id=>{update(d=>({...d,pages:d.pages.filter(p=>p.id!==id).map(p=>({...p,parentId:p.parentId===id?null:p.parentId,linkedPageIds:(p.linkedPageIds||[]).filter(x=>x!==id)}))}));setSelectedPage(null);}}/>}
         {active==='Trackers'&&<Trackers data={data} onAddHabit={()=>openAdd('habit')} onAddTracker={()=>openAdd('tracker')} onHabit={toggleHabit} onRecord={(id,value)=>update(d=>({...d,trackers:d.trackers.map(t=>t.id===id?{...t,entries:[...t.entries,{date:today(),value}]}:t)}))}/>}
