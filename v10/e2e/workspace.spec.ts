@@ -499,5 +499,5 @@ test('creates and reopens a cross-pillar connection', async ({ page }) => {
   await waitForWorkspaceReady(page);
   await openNavigation(page);
   await page.getByRole('complementary').getByRole('button', { name: 'Connections' }).click();
-  await expect(page.getByText('informs')).toBeVisible();
+  await expect(page.locator('.connection-relation').getByText('informs', { exact: true })).toBeVisible();
 });
