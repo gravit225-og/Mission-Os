@@ -166,6 +166,7 @@ export default function App() {
         projects: incoming.projects ?? [],
         goals: incoming.goals ?? [],
         sources: incoming.sources ?? [],
+        connections: incoming.connections ?? [],
         entries: incoming.entries ?? [],
         pages: incoming.pages.map((page: Page) => ({
           ...page,
