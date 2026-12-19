@@ -583,7 +583,7 @@ test('filters and searches the life timeline without changing source records', a
 
   await page.getByLabel('Search timeline').fill('Mission detail searchable');
   await expect(page.getByText('Timeline completed mission')).toBeVisible();
-  await expect(page.getByText('1 of 3 moments')).toBeVisible();
+  await expect(page.locator('.timeline-count')).toHaveText('1 of 3 moments');
   await page.getByRole('button', { name: 'Clear timeline search' }).click();
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(page.getByText('Timeline journal note')).toBeVisible();
