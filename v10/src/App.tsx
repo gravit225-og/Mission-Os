@@ -1,4 +1,5 @@
 import QuickCaptureModal from './components/QuickCaptureModal';
+import LifeTimeline from './components/LifeTimeline';
 import type { CaptureCommand } from './domain/capture';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue, type PersistenceMode } from './lib/storage';
@@ -41,6 +42,7 @@ const nav = [
   {label:'Goals',icon:Target,group:'COMMAND'},
   {label:'Calendar',icon:CalendarDays,group:'COMMAND'},
   {label:'Journal',icon:NotebookPen,group:'PERSONAL'},
+  {label:'Life timeline',icon:Clock3,group:'PERSONAL'},
   {label:'Knowledge',icon:BookOpen,group:'PERSONAL'},
   {label:'Trackers',icon:Activity,group:'PERSONAL'},
   {label:'Reviews',icon:TrendingUp,group:'PERSONAL'},
@@ -207,6 +209,7 @@ export default function App() {
         {active==='Goals'&&<Goals data={data} onAdd={()=>openAdd('goal')} onAddMilestone={addGoalMilestone} onToggleMilestone={toggleGoalMilestone} onStatus={updateGoalStatus} onDelete={deleteGoal}/>}
         {active==='Calendar'&&<CalendarView data={data}/>}
         {active==='Journal'&&<Journal data={data} onAdd={()=>openAdd('entry')} onDelete={id=>update(d=>({...d,entries:d.entries.filter(e=>e.id!==id)}))}/>}
+        {active==='Life timeline'&&<LifeTimeline data={data}/>}
         {active==='Knowledge'&&<Knowledge data={data} selectedPage={currentPage} onAdd={()=>openAdd('page')} onSelect={setSelectedPage} onSave={(id,patch)=>update(d=>({...d,pages:d.pages.map(p=>p.id===id?{...p,...patch,updated:new Date().toISOString()}:p)}))} onDelete={id=>{update(d=>({...d,pages:d.pages.filter(p=>p.id!==id).map(p=>({...p,parentId:p.parentId===id?null:p.parentId,linkedPageIds:(p.linkedPageIds||[]).filter(x=>x!==id)}))}));setSelectedPage(null);}}/>}
         {active==='Trackers'&&<Trackers data={data} onAddHabit={()=>openAdd('habit')} onAddTracker={()=>openAdd('tracker')} onHabit={toggleHabit} onRecord={(id,value)=>update(d=>({...d,trackers:d.trackers.map(t=>t.id===id?{...t,entries:[...t.entries,{date:today(),value}]}:t)}))}/>}
         {active==='Reviews'&&<Reviews data={data} completion={completion}/>}
