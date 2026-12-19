@@ -2,14 +2,14 @@ import { CalendarDays, CheckCircle2, NotebookPen, Sparkles } from 'lucide-react'
 import { buildLifeTimeline, type TimelineKind } from '../domain/timeline';
 import type { State } from '../domain/types';
 
-const labels: Record<TimelineKind, string> = {
+const labels: Record<TimelineKind, string> = {\n  milestone: 'Goal milestone',\n  source: 'Source saved',
   journal: 'Journal',
   'life-event': 'Life event',
   'mission-completed': 'Mission completed',
   habit: 'Habit',
 };
 
-const icons = {
+const icons = {\n  milestone: CheckCircle2,\n  source: BookOpen,
   journal: NotebookPen,
   'life-event': CalendarDays,
   'mission-completed': CheckCircle2,
