@@ -501,3 +501,49 @@ test('creates and reopens a cross-pillar connection', async ({ page }) => {
   await page.getByRole('complementary').getByRole('button', { name: 'Connections' }).click();
   await expect(page.locator('.connection-relation').getByText('informs', { exact: true })).toBeVisible();
 });
+
+test('project, goal and knowledge records open into useful workspaces', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [], projects: [{ id:'workspace-project', name:'Workspace project', description:'A project with a real home.', status:'Active', color:'#d99b87', created:'2026-12-19' }],
+      goals: [{ id:'workspace-goal', title:'Workspace goal', description:'A goal with milestones.', targetDate:'', status:'Active', milestones:[{id:'workspace-m1',title:'First milestone',done:false}], created:'2026-12-19' }],
+      entries: [], pages:[{id:'workspace-page',title:'Workspace knowledge page',content:'Research content',updated:'2026-12-19',favorite:false,blocks:[{id:'b1',type:'heading',text:'Research notes'},{id:'b2',type:'paragraph',text:'A useful finding.'}],parentId:null,linkedPageIds:[]}],
+      habits:[],trackers:[],databases:[],sources:[],connections:[],xp:0
+    }));
+  });
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: 'Open project' }).click();
+  await expect(page.getByRole('heading', { name: 'Workspace project', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Project missions' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add mission to project' }).click();
+  await page.getByLabel('Name').fill('Mission created inside project');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const raw=localStorage.getItem('mission-os-v10-workspace');
+    return raw ? JSON.parse(raw).tasks?.some((task: {title:string;projectId:string})=>task.title==='Mission created inside project'&&task.projectId==='workspace-project') : false;
+  })).toBe(true);
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Goals' }).click();
+  await page.getByRole('button', { name: 'Workspace goal' }).click();
+  await expect(page.getByRole('heading', { name: 'Goal milestones' })).toBeVisible();
+  await page.getByLabel('First milestone').check();
+  await page.getByPlaceholder('Add a milestone...').fill('Second milestone');
+  await page.getByRole('button', { name: 'Add milestone' }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const raw=localStorage.getItem('mission-os-v10-workspace');
+    const goal=raw ? JSON.parse(raw).goals?.find((item: {id:string})=>item.id==='workspace-goal') : null;
+    return goal?.milestones?.length===2 && goal.milestones[0].done;
+  })).toBe(true);
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Knowledge' }).click();
+  await page.getByRole('button', { name: 'Workspace knowledge page' }).click();
+  await page.getByRole('button', { name: 'Open page workspace' }).click();
+  await expect(page.getByRole('heading', { name: 'Workspace knowledge page', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Page contents' })).toBeVisible();
+  await expect(page.getByText('A useful finding.')).toBeVisible();
+});
