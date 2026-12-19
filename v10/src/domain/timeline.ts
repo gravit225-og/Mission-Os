@@ -1,6 +1,6 @@
 import type { State } from './types';
 
-export type TimelineKind = 'journal' | 'life-event' | 'mission-completed' | 'habit';
+export type TimelineKind = 'journal' | 'life-event' | 'mission-completed' | 'habit' | 'milestone' | 'source';
 export type TimelineItem = {
   id: string;
   kind: TimelineKind;
@@ -14,7 +14,7 @@ function validDate(value: string | undefined): boolean {
 }
 
 /** Builds a read-only chronological projection. Original workspace records remain the source of truth. */
-export function buildLifeTimeline(data: Pick<State, 'entries' | 'tasks' | 'habits'>): TimelineItem[] {
+export function buildLifeTimeline(data: Pick<State, 'entries' | 'tasks' | 'habits' | 'goals' | 'sources'>): TimelineItem[] {
   const items: TimelineItem[] = [];
 
   for (const entry of data.entries) {
@@ -40,7 +40,7 @@ export function buildLifeTimeline(data: Pick<State, 'entries' | 'tasks' | 'habit
     });
   }
 
-  for (const habit of data.habits) {
+  for (const goal of data.goals) {\n    for (const milestone of goal.milestones) {\n      if (!milestone.done || !validDate(milestone.completedAt)) continue;\n      items.push({ id: `milestone:${goal.id}:${milestone.id}`, kind: 'milestone', title: milestone.title, detail: `Goal: ${goal.title}`, date: milestone.completedAt! });\n    }\n  }\n\n  for (const source of data.sources) {\n    if (!validDate(source.capturedAt)) continue;\n    items.push({ id: `source:${source.id}`, kind: 'source', title: source.title, detail: source.url || source.notes, date: source.capturedAt });\n  }\n\n  for (const habit of data.habits) {
     for (const day of new Set(habit.doneDates)) {
       if (!validDate(day)) continue;
       items.push({
