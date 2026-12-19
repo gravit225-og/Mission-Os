@@ -461,3 +461,37 @@ test('captures a source, finds it globally and restores it from backup', async (
   const backup = JSON.parse(json);
   expect(backup.data.sources.some((source: { title: string }) => source.title === 'E2E provenance research paper')).toBe(true);
 });
+
+test('creates and reopens a cross-pillar connection', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [{ id:'connect-mission', title:'Connection test mission', notes:'', status:'Inbox', priority:'High', due:'', projectId:'', created:'2026-12-19T08:00:00.000Z' }],
+      projects: [], goals: [], entries: [],
+      pages: [{ id:'connect-page', title:'Connection test knowledge page', content:'', updated:'2026-12-19T08:00:00.000Z', favorite:false, blocks:[], parentId:null, linkedPageIds:[] }],
+      habits: [], trackers: [], databases: [],
+      sources: [{ id:'connect-source', title:'Connection test research source', sourceType:'paper', url:'https://example.org/research', notes:'', capturedAt:'2026-12-19T08:00:00.000Z', tags:[] }],
+      connections: [], xp: 0,
+    }));
+  });
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Connections' }).click();
+  await expect(page.getByRole('heading', { name: 'Connections' })).toBeVisible();
+  await page.getByLabel('From').selectOption({ label: 'Mission · Connection test mission' });
+  await page.getByLabel('Relationship').selectOption('informs');
+  await page.getByLabel('To').selectOption({ label: 'Memory source · Connection test research source' });
+  await page.getByRole('button', { name: 'Connect records' }).click();
+  await expect(page.getByRole('button', { name: 'Connection test mission' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connection test research source' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('mission-os-v10-workspace');
+    return raw ? JSON.parse(raw).connections?.some((connection: { fromId: string; toId: string; label: string }) =>
+      connection.fromId === 'connect-mission' && connection.toId === 'connect-source' && connection.label === 'informs') ?? false : false;
+  })).toBe(true);
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Connections' }).click();
+  await expect(page.getByText('informs')).toBeVisible();
+});
