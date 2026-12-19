@@ -9,7 +9,7 @@ type Props = {
   onNavigate: (type: ConnectionEntityType, id: string) => void;
 };
 
-type RecordInfo = { title: string; kind: string; description: string; metadata: string[] };
+type RecordInfo = { title: string; kind: string; description: string; metadata: string[]; url?: string };
 
 function resolveRecord(data: State, type: ConnectionEntityType, id: string): RecordInfo | null {
   if (type === 'mission') {
@@ -35,7 +35,7 @@ function resolveRecord(data: State, type: ConnectionEntityType, id: string): Rec
     return item ? { title: item.title, kind: 'Knowledge page', description: item.content || (item.blocks || []).map(x => x.text).join('\n') || 'No page content yet.', metadata: ['Updated ' + new Date(item.updated).toLocaleDateString()] } : null;
   }
   const item = data.sources.find(x => x.id === id);
-  return item ? { title: item.title, kind: 'Memory source', description: item.notes || item.url || 'No source notes added yet.', metadata: [item.sourceType, 'Captured ' + new Date(item.capturedAt).toLocaleDateString(), ...(item.tags || []).map(tag => '#' + tag)] } : null;
+  return item ? { title: item.title, kind: 'Memory source', description: item.notes || 'No source notes added yet.', url: item.url, metadata: [item.sourceType, 'Captured ' + new Date(item.capturedAt).toLocaleDateString(), ...(item.tags || []).map(tag => '#' + tag)] } : null;
 }
 
 function label(type: ConnectionEntityType) {
@@ -57,6 +57,7 @@ export default function RecordDetail({ data, recordType, recordId, onBack, onNav
       <div className="eyebrow">{record.kind.toUpperCase()} · RECORD</div>
       <h1>{record.title}</h1>
       <p>{record.description}</p>
+      {record.url && /^https?:\\/\\//i.test(record.url) && <a className="record-original-link" href={record.url} target="_blank" rel="noreferrer">Open original source</a>}
       <div className="record-detail-meta">{record.metadata.map((value, index) => <span key={index}>{value}</span>)}</div>
     </header>
     <section className="panel record-related">
