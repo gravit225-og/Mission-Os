@@ -18,7 +18,7 @@ import {
   Star, Link2, Heading2, List, ListOrdered, Quote, Code2, ChevronUp, FilePlus2
 } from 'lucide-react';
 
-import type { TaskStatus, Priority, Task, Project, Entry, BlockType, ContentBlock, Page, Habit, Tracker, Goal as GoalRecord, DbPropertyType, DbProperty, DbRecord, DbSavedView, Database, State, Source, Connection, ConnectionEntityType } from './domain/types';
+import type { TaskStatus, Priority, Task, Project, Entry, BlockType, ContentBlock, Page, Habit, Tracker, Goal as GoalRecord, DbPropertyType, DbProperty, DbRecord, DbSavedView, Database, State, Source, ConnectionEntityType } from './domain/types';
 const KEY = 'mission-os-v10-workspace';
 const today = () => new Date().toISOString().slice(0,10);
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
