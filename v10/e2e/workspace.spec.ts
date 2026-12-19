@@ -76,7 +76,7 @@ test('search finds a mission and workspace export contains it', async ({ page })
   await page.keyboard.press('Control+k');
   await expect(search).toBeFocused();
   await search.fill('searchable export');
-  const searchResult = page.getByRole('button', { name: /E2E searchable export mission/ });
+  const searchResult = page.getByRole('option', { name: /E2E searchable export mission/ });
   await expect(searchResult).toBeVisible();
   await search.press('ArrowDown');
   await expect(page.getByRole('option', { name: /E2E searchable export mission/ })).toHaveAttribute('aria-selected', 'true');
@@ -388,7 +388,7 @@ test('quick capture stores ideas with tags and knowledge pages with initial cont
   })).toBe(true);
   const search = page.getByPlaceholder('Search everything...');
   await search.fill('research');
-  await expect(page.getByRole('button', { name: /E2E connected capture idea/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /E2E connected capture idea/ })).toBeVisible();
   await search.fill('');
 
   await page.getByRole('button', { name: /quick add/i }).click();
@@ -450,7 +450,7 @@ test('captures a source, finds it globally and restores it from backup', async (
 
   const search = page.getByPlaceholder('Search everything...');
   await search.fill('provenance research');
-  const result = page.getByRole('button', { name: /E2E provenance research paper/ });
+  const result = page.getByRole('option', { name: /E2E provenance research paper/ });
   await expect(result).toBeVisible();
   await result.click();
   await expect(page.getByRole('heading', { name: 'E2E provenance research paper', exact: true })).toBeVisible();
