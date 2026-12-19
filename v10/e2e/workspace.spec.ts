@@ -417,3 +417,47 @@ test('life timeline combines existing journal, event, completed mission and habi
   await expect(page.getByText('Timeline completed mission')).toBeVisible();
   await expect(page.getByText('Timeline reading habit')).toBeVisible();
 });
+
+test('captures a source, finds it globally and restores it from backup', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Capture as').selectOption('source');
+  await page.getByLabel('Title (optional)').fill('E2E provenance research paper');
+  await page.getByLabel('Your content').fill('A source note that should remain attached to its origin.');
+  await page.getByLabel('Source type').selectOption('paper');
+  await page.getByLabel('URL or reference').fill('https://example.org/research-paper');
+  await page.getByLabel('Tags (comma separated)').fill('research, orbital');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('mission-os-v10-workspace');
+    if (!raw) return false;
+    return JSON.parse(raw).sources?.some((source: { title: string; sourceType: string }) => source.title === 'E2E provenance research paper' && source.sourceType === 'paper') ?? false;
+  })).toBe(true);
+
+  const search = page.getByPlaceholder('Search everything...');
+  await search.fill('provenance research');
+  const result = page.getByRole('button', { name: /E2E provenance research paper/ });
+  await expect(result).toBeVisible();
+  await result.click();
+  await expect(page.getByRole('heading', { name: 'Memory library' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'E2E provenance research paper' })).toBeVisible();
+  await expect(page.getByText('Open original source')).toBeVisible();
+
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Memory' }).click();
+  await expect(page.getByRole('heading', { name: 'E2E provenance research paper' })).toBeVisible();
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  let json = '';
+  for await (const chunk of stream!) json += chunk.toString();
+  const backup = JSON.parse(json);
+  expect(backup.data.sources.some((source: { title: string }) => source.title === 'E2E provenance research paper')).toBe(true);
+});
