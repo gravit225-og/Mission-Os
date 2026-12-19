@@ -16,7 +16,8 @@ const COLLECTION_KEYS = [
   'pages',
   'habits',
   'trackers',
-  'databases',\n  'sources',
+  'databases',
+  'sources',
 ] as const;
 
 /**
