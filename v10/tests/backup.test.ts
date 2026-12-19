@@ -10,6 +10,7 @@ const completeWorkspace = {
   pages: [{ id: 'page-1', title: 'Aerospace notes', linkedPageIds: ['page-2'] }, { id: 'page-2', title: 'Orbital mechanics' }],
   habits: [{ id: 'habit-1', name: 'Study', doneDates: [] }],
   trackers: [{ id: 'tracker-1', name: 'Reading', entries: [{ date: '2026-01-01', value: 2 }] }],
+  sources: [{ id: 'source-1', title: 'Orbital mechanics paper', sourceType: 'paper', url: 'https://example.org/paper', notes: 'Primary reference', capturedAt: '2026-12-19T10:00:00.000Z', tags: ['research'] }],
   databases: [{
     id: 'database-1',
     name: 'Experiments',
@@ -25,7 +26,7 @@ const completeWorkspace = {
 };
 
 describe('Mission OS backup validation', () => {
-  it('accepts a version 1 backup containing all eight collections and preserves relationships', () => {
+  it('accepts a version 1 backup containing all supported collections and preserves relationships', () => {
     const payload = extractBackupPayload({
       format: 'mission-os-backup',
       version: 1,
@@ -35,6 +36,7 @@ describe('Mission OS backup validation', () => {
     expect(payload).toEqual(completeWorkspace);
     expect(payload.databases).toEqual(completeWorkspace.databases);
     expect(payload.goals).toEqual(completeWorkspace.goals);
+    expect(payload.sources).toEqual(completeWorkspace.sources);
   });
 
   it('accepts a version 1 backup envelope and returns its workspace payload', () => {
