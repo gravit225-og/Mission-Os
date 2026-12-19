@@ -15,7 +15,8 @@ const kinds: { value: CaptureKind; label: string; description: string }[] = [
   { value: 'learning', label: 'Learning', description: 'Something you discovered or understood.' },
   { value: 'event', label: 'Life event', description: 'A moment to place in your personal history.' },
   { value: 'mission', label: 'Mission', description: 'An action you want to move forward.' },
-  { value: 'page', label: 'Knowledge page', description: 'A longer note to develop over time.' },\n  { value: 'source', label: 'Source material', description: 'Save where an idea, fact or decision came from.' },
+  { value: 'page', label: 'Knowledge page', description: 'A longer note to develop over time.' },
+  { value: 'source', label: 'Source material', description: 'Save where an idea, fact or decision came from.' },
 ];
 
 export default function QuickCaptureModal({ projects, onClose, onCapture }: Props) {
@@ -25,7 +26,9 @@ export default function QuickCaptureModal({ projects, onClose, onCapture }: Prop
   const [priority, setPriority] = useState<Priority>('Medium');
   const [due, setDue] = useState('');
   const [projectId, setProjectId] = useState('');
-  const [tags, setTags] = useState('');\n  const [sourceType, setSourceType] = useState<'conversation'|'article'|'video'|'paper'|'file'|'other'>('article');\n  const [url, setUrl] = useState('');
+  const [tags, setTags] = useState('');
+  const [sourceType, setSourceType] = useState<'conversation'|'article'|'video'|'paper'|'file'|'other'>('article');
+  const [url, setUrl] = useState('');
   const selected = kinds.find(item => item.value === kind)!;
 
   const submit = (event: FormEvent) => {
@@ -53,7 +56,11 @@ export default function QuickCaptureModal({ projects, onClose, onCapture }: Prop
         <label>{kind === 'mission' ? 'Notes' : 'Your content'}
           <textarea value={content} onChange={event => setContent(event.target.value)} placeholder="Capture the details while they're fresh…" rows={4}/>
         </label>
-        {kind === 'source' && <>\n          <label>Source type<select value={sourceType} onChange={event => setSourceType(event.target.value as typeof sourceType)}>{['conversation','article','video','paper','file','other'].map(value=><option key={value} value={value}>{value[0].toUpperCase()+value.slice(1)}</option>)}</select></label>\n          <label>URL or reference<input value={url} onChange={event=>setUrl(event.target.value)} placeholder="https://… (optional)"/></label>\n        </>}\n        {kind === 'mission' && <>
+        {kind === 'source' && <>
+          <label>Source type<select value={sourceType} onChange={event => setSourceType(event.target.value as typeof sourceType)}>{['conversation','article','video','paper','file','other'].map(value=><option key={value} value={value}>{value[0].toUpperCase()+value.slice(1)}</option>)}</select></label>
+          <label>URL or reference<input value={url} onChange={event=>setUrl(event.target.value)} placeholder="https://… (optional)"/></label>
+        </>}
+        {kind === 'mission' && <>
           <div className="form-row">
             <label>Priority<select value={priority} onChange={event => setPriority(event.target.value as Priority)}>{['Low','Medium','High','Critical'].map(value => <option key={value}>{value}</option>)}</select></label>
             <label>Due date<input type="date" value={due} onChange={event => setDue(event.target.value)}/></label>
