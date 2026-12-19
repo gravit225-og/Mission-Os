@@ -647,3 +647,32 @@ test('restores a complete workspace and its cross-pillar links in a clean browse
     await cleanContext.close();
   }
 });
+
+
+test('keeps the app shell and local capture usable after going offline', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 15000 }).toBe(true);
+
+  await page.context().setOffline(true);
+  try {
+    await page.reload();
+    await waitForWorkspaceReady(page);
+    await expect(page.getByRole('heading', { name: /Make room for/ })).toBeVisible();
+
+    await page.getByRole('button', { name: /quick add/i }).click();
+    await page.getByLabel('Capture as').selectOption('mission');
+    await page.getByLabel('Mission title').fill('E2E offline capture mission');
+    await page.getByRole('button', { name: 'Capture', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'E2E offline capture mission' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const raw = localStorage.getItem('mission-os-v10-workspace');
+      return raw ? JSON.parse(raw).tasks?.some((task: { title: string }) => task.title === 'E2E offline capture mission') ?? false : false;
+    })).toBe(true);
+  } finally {
+    await page.context().setOffline(false);
+  }
+});
