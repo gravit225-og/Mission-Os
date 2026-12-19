@@ -87,6 +87,23 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
  */
 export function validateStoredWorkspace<T>(value: unknown): T {
   const payload = extractBackupPayload(value);
+  const sources = payload.sources;
+  if (sources !== undefined) {
+    const sourceTypes = ['conversation', 'article', 'video', 'paper', 'file', 'other'];
+    for (const [sourceIndex, source] of sources.entries()) {
+      if (!isObjectRecord(source) ||
+          typeof source.id !== 'string' || !source.id.trim() ||
+          typeof source.title !== 'string' || !source.title.trim() ||
+          !sourceTypes.includes(String(source.sourceType)) ||
+          typeof source.url !== 'string' ||
+          typeof source.notes !== 'string' ||
+          typeof source.capturedAt !== 'string' || !Number.isFinite(Date.parse(source.capturedAt)) ||
+          !Array.isArray(source.tags) || !source.tags.every(tag => typeof tag === 'string')) {
+        throw new Error('Invalid stored Memory source at position ' + sourceIndex);
+      }
+    }
+  }
+
   const databases = payload.databases;
   if (databases !== undefined) {
     if (!Array.isArray(databases)) {
