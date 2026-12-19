@@ -40,7 +40,19 @@ export function buildLifeTimeline(data: Pick<State, 'entries' | 'tasks' | 'habit
     });
   }
 
-  for (const goal of data.goals) {\n    for (const milestone of goal.milestones) {\n      if (!milestone.done || !validDate(milestone.completedAt)) continue;\n      items.push({ id: `milestone:${goal.id}:${milestone.id}`, kind: 'milestone', title: milestone.title, detail: `Goal: ${goal.title}`, date: milestone.completedAt! });\n    }\n  }\n\n  for (const source of data.sources) {\n    if (!validDate(source.capturedAt)) continue;\n    items.push({ id: `source:${source.id}`, kind: 'source', title: source.title, detail: source.url || source.notes, date: source.capturedAt });\n  }\n\n  for (const habit of data.habits) {
+  for (const goal of data.goals) {
+    for (const milestone of goal.milestones) {
+      if (!milestone.done || !validDate(milestone.completedAt)) continue;
+      items.push({ id: `milestone:${goal.id}:${milestone.id}`, kind: 'milestone', title: milestone.title, detail: `Goal: ${goal.title}`, date: milestone.completedAt! });
+    }
+  }
+
+  for (const source of data.sources) {
+    if (!validDate(source.capturedAt)) continue;
+    items.push({ id: `source:${source.id}`, kind: 'source', title: source.title, detail: source.url || source.notes, date: source.capturedAt });
+  }
+
+  for (const habit of data.habits) {
     for (const day of new Set(habit.doneDates)) {
       if (!validDate(day)) continue;
       items.push({
