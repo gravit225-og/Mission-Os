@@ -16,11 +16,11 @@ import {
   Star, Link2, Heading2, List, ListOrdered, Quote, Code2, ChevronUp, FilePlus2
 } from 'lucide-react';
 
-import type { TaskStatus, Priority, Task, Project, Entry, BlockType, ContentBlock, Page, Habit, Tracker, Goal as GoalRecord, DbPropertyType, DbProperty, DbRecord, DbSavedView, Database, State } from './domain/types';
+import type { TaskStatus, Priority, Task, Project, Entry, BlockType, ContentBlock, Page, Habit, Tracker, Goal as GoalRecord, DbPropertyType, DbProperty, DbRecord, DbSavedView, Database, State, Source } from './domain/types';
 const KEY = 'mission-os-v10-workspace';
 const today = () => new Date().toISOString().slice(0,10);
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
-const empty:State = { tasks:[], projects:[], goals:[], entries:[], pages:[], habits:[], trackers:[], databases:[], xp:0 };
+const empty:State = { tasks:[], projects:[], goals:[], entries:[], pages:[], habits:[], trackers:[], databases:[], sources:[], xp:0 };
 function load():State {
   let raw: string | null = null;
   try {
@@ -104,7 +104,7 @@ export default function App() {
     const p:Page={id:uid(),title:title.trim(),content,updated:new Date().toISOString(),favorite:false,blocks:[{id:uid(),type:'paragraph',text:content}],parentId:null,linkedPageIds:[]};
     update(d=>({...d,pages:[p,...d.pages]})); setSelectedPage(p.id); setActive('Knowledge'); setModal(null); setToast('Page created');
   };
-  const handleCapture = (command:CaptureCommand) => {
+  const addSource = (title:string,sourceType:Source['sourceType'],url:string,notes:string,tags:string[]) => {\n    if(!title.trim()) return;\n    update(d=>({...d,sources:[{id:uid(),title:title.trim(),sourceType,url:url.trim(),notes,capturedAt:new Date().toISOString(),tags},...d.sources]}));\n    setToast('Source saved to Memory');\n  };\n  const handleCapture = (command:CaptureCommand) => {
     if(command.kind==='mission') addTask(command.title,command.priority,command.due,command.notes,command.projectId);
     else if(command.kind==='entry') addEntry(command.title,command.content,command.entryType,command.tags);
     else addPage(command.title,command.content);
@@ -144,7 +144,7 @@ export default function App() {
         ...incoming,
         tasks: incoming.tasks,
         projects: incoming.projects ?? [],
-        goals: incoming.goals ?? [],
+        goals: incoming.goals ?? [],\n        sources: incoming.sources ?? [],
         entries: incoming.entries ?? [],
         pages: incoming.pages.map((page: Page) => ({
           ...page,
