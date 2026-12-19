@@ -50,7 +50,7 @@ export default function LifeTimeline({ data }: { data: State }) {
           })}
         </div>
       </section>)}
-    </div> : <div className="panel timeline-empty"><CalendarDays size={25}/><h2>Your story starts here</h2><p>Journal entries, life events, completed missions and habit check-ins will appear here automatically. Nothing is copied or moved.</p></div>}
-    <p className="timeline-note">This timeline is a view of existing records. Editing or deleting a source record in its original section changes what appears here. Goal milestones are not dated yet, so they are not placed on the timeline.</p>
+    </div> : <div className="panel timeline-empty"><CalendarDays size={25}/><h2>Your story starts here</h2><p>Journal entries, life events, completed missions, milestones, saved sources and habit check-ins appear here automatically.</p></div>}
+    <p className="timeline-note">This timeline is a view of existing records. Editing or deleting a source record in its original section changes what appears here. Milestones only appear after you mark them complete, using the actual completion time.</p>
   </section>;
 }
