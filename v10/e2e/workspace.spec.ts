@@ -547,3 +547,35 @@ test('project, goal and knowledge records open into useful workspaces', async ({
   await expect(page.getByRole('heading', { name: 'Page contents' })).toBeVisible();
   await expect(page.getByText('A useful finding.')).toBeVisible();
 });
+
+
+test('filters and searches the life timeline without changing source records', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [{ id: 'timeline-task', title: 'Timeline completed mission', notes: 'Mission detail searchable', status: 'Completed', priority: 'High', due: '', projectId: '', created: '2026-12-18T08:00:00.000Z', completedAt: '2026-12-18T12:00:00.000Z' }],
+      projects: [], goals: [], entries: [
+        { id: 'timeline-note', title: 'Timeline journal note', content: 'A saved thought', type: 'Note', date: '2026-12-18T09:00:00.000Z', tags: [] },
+        { id: 'timeline-event', title: 'Timeline life event', content: 'A special day', type: 'Event', date: '2026-12-17T09:00:00.000Z', tags: [] },
+      ],
+      pages: [], habits: [], trackers: [], databases: [], sources: [], connections: [], xp: 0,
+    }));
+  });
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Life timeline' }).click();
+
+  await expect(page.getByText('Timeline journal note')).toBeVisible();
+  await expect(page.getByText('Timeline completed mission')).toBeVisible();
+  await page.getByRole('button', { name: 'Missions', exact: true }).click();
+  await expect(page.getByText('Timeline completed mission')).toBeVisible();
+  await expect(page.getByText('Timeline journal note')).toHaveCount(0);
+
+  await page.getByLabel('Search timeline').fill('Mission detail searchable');
+  await expect(page.getByText('Timeline completed mission')).toBeVisible();
+  await expect(page.getByText('1 of 3 moments')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear timeline search' }).click();
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(page.getByText('Timeline journal note')).toBeVisible();
+  await expect(page.getByText('Timeline life event')).toBeVisible();
+});
