@@ -392,3 +392,28 @@ test('quick capture stores ideas with tags and knowledge pages with initial cont
       page.title === 'E2E captured knowledge page' && page.content.includes('Initial content') && page.blocks[0]?.text.includes('Initial content'));
   })).toBe(true);
 });
+
+test('life timeline combines existing journal, event, completed mission and habit records', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [
+        { id: 'timeline-done', title: 'Timeline completed mission', notes: 'Mission details', status: 'Completed', priority: 'High', due: '', projectId: '', created: '2026-12-17T08:00:00.000Z', completedAt: '2026-12-18T12:00:00.000Z' },
+      ],
+      projects: [], goals: [],
+      entries: [
+        { id: 'timeline-note', title: 'Timeline journal note', content: 'A captured thought', type: 'Note', date: '2026-12-18T09:00:00.000Z', tags: [] },
+        { id: 'timeline-event', title: 'Timeline life event', content: 'A memorable day', type: 'Event', date: '2026-12-17T09:00:00.000Z', tags: [] },
+      ],
+      pages: [], habits: [{ id: 'timeline-habit', name: 'Timeline reading habit', frequency: 'Daily', doneDates: ['2026-12-18'] }], trackers: [], databases: [], xp: 0,
+    }));
+  });
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Life timeline' }).click();
+  await expect(page.getByRole('heading', { name: 'Life timeline' })).toBeVisible();
+  await expect(page.getByText('Timeline journal note')).toBeVisible();
+  await expect(page.getByText('Timeline life event')).toBeVisible();
+  await expect(page.getByText('Timeline completed mission')).toBeVisible();
+  await expect(page.getByText('Timeline reading habit')).toBeVisible();
+});
