@@ -57,7 +57,7 @@ export default function RecordDetail({ data, recordType, recordId, onBack, onNav
       <div className="eyebrow">{record.kind.toUpperCase()} · RECORD</div>
       <h1>{record.title}</h1>
       <p>{record.description}</p>
-      {record.url && /^https?:\\/\\//i.test(record.url) && <a className="record-original-link" href={record.url} target="_blank" rel="noreferrer">Open original source</a>}
+      {record.url && (record.url.startsWith('https://') || record.url.startsWith('http://')) && <a className="record-original-link" href={record.url} target="_blank" rel="noreferrer">Open original source</a>}
       <div className="record-detail-meta">{record.metadata.map((value, index) => <span key={index}>{value}</span>)}</div>
     </header>
     <section className="panel record-related">
