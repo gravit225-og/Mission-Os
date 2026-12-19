@@ -78,7 +78,9 @@ test('search finds a mission and workspace export contains it', async ({ page })
   await search.fill('searchable export');
   const searchResult = page.getByRole('button', { name: /E2E searchable export mission/ });
   await expect(searchResult).toBeVisible();
-  await searchResult.click();
+  await search.press('ArrowDown');
+  await expect(page.getByRole('option', { name: /E2E searchable export mission/ })).toHaveAttribute('aria-selected', 'true');
+  await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'E2E searchable export mission' })).toBeVisible();
   await page.keyboard.press('Escape');
 
