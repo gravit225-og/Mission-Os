@@ -38,7 +38,7 @@ export default function QuickCaptureModal({ projects, onClose, onCapture }: Prop
   };
 
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="modal quick-capture-modal">
+    <div className="modal quick-capture-modal" role="dialog" aria-modal="true" aria-label="Quick capture">
       <div className="modal-head">
         <div><div className="eyebrow">ONE INBOX · MANY DIRECTIONS</div><h2>Quick capture</h2></div>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Close capture"><X size={18}/></button>
