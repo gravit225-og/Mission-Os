@@ -144,3 +144,24 @@
 .cloud-message{padding:10px 12px;border-radius:7px;background:#20231f;color:#c3d5bf!important}
 .cloud-footnote{padding-top:10px;border-top:1px solid var(--line);font-size:10px!important}
 @media(max-width:600px){.cloud-card{padding:14px}.cloud-actions{align-items:stretch}.cloud-actions button{flex:1}}
+
+
+/* Life Timeline */
+.life-timeline{max-width:980px;margin:0 auto}
+.timeline-count{align-self:center;padding:8px 12px;border:1px solid var(--line);border-radius:20px;color:var(--muted);font-size:11px;white-space:nowrap}
+.timeline-list{position:relative;margin:8px 0 0 8px}
+.timeline-day{display:grid;grid-template-columns:155px minmax(0,1fr);gap:18px;margin:0 0 22px}
+.timeline-day>h2{font-size:12px;font-weight:650;color:var(--muted);margin:8px 0}
+.timeline-day-items{position:relative;display:grid;gap:10px}
+.timeline-day-items:before{content:"";position:absolute;left:17px;top:17px;bottom:18px;width:1px;background:var(--line)}
+.timeline-item{position:relative;display:flex;gap:12px;align-items:flex-start}
+.timeline-marker{z-index:1;flex:0 0 35px;height:35px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:#1b1d20;color:#c5c9bd}
+.timeline-card{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.timeline-card-top{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:10px}
+.timeline-card h3{margin:7px 0 0;font-size:13px;color:var(--text);font-weight:650}
+.timeline-card p{margin:6px 0 0;color:var(--muted);font-size:11px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.timeline-empty{padding:35px 22px;text-align:center;color:var(--muted)}
+.timeline-empty h2{font-size:16px;color:var(--text);margin:12px 0 6px}
+.timeline-empty p,.timeline-note{max-width:560px;margin:0 auto;font-size:11px;line-height:1.7;color:var(--muted)}
+.timeline-note{margin:18px 0 0 0}
+@media(max-width:680px){.timeline-day{grid-template-columns:1fr;gap:7px;margin-bottom:18px}.timeline-day>h2{margin:0 0 0 47px}.timeline-count{display:none}.timeline-card{padding:11px}.timeline-card p{font-size:10px}}
