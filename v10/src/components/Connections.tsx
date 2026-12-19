@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { Link2, Plus, Trash2, ArrowRight, AlertCircle } from 'lucide-react';
 import type { Connection, ConnectionEntityType, State } from '../domain/types';
 
@@ -34,7 +35,7 @@ export default function Connections({ data, onAdd, onDelete, onNavigate }: Props
   const keyOf = (type: ConnectionEntityType, id: string) => type + ':' + id;
   const byKey = new Map(options.map(item => [keyOf(item.type,item.id),item]));
   const getName = (type: ConnectionEntityType, id: string) => byKey.get(keyOf(type,id));
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     const from = options.find(x => keyOf(x.type,x.id)===fromKey);
     const to = options.find(x => keyOf(x.type,x.id)===toKey);
