@@ -72,10 +72,15 @@ test('search finds a mission and workspace export contains it', async ({ page })
   await expect(page.getByRole('heading', { name: 'E2E searchable export mission' })).toBeVisible();
   await waitForWorkspaceReady(page);
 
-  const search = page.getByPlaceholder('Search everything...');
+  const search = page.getByLabel('Search everything');
+  await page.keyboard.press('Control+k');
+  await expect(search).toBeFocused();
   await search.fill('searchable export');
-  await expect(page.getByRole('button', { name: /E2E searchable export mission/ })).toBeVisible();
-  await search.fill('');
+  const searchResult = page.getByRole('button', { name: /E2E searchable export mission/ });
+  await expect(searchResult).toBeVisible();
+  await searchResult.click();
+  await expect(page.getByRole('heading', { name: 'E2E searchable export mission' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await openNavigation(page);
   await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
