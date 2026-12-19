@@ -17,13 +17,13 @@
 .goal-progress-label,.goal-meta{display:flex;justify-content:space-between;gap:12px;font-size:12px}
 .goal-progress-label{margin-bottom:8px}
 .goal-meta{color:var(--muted);margin-top:8px;flex-wrap:wrap}
-.goal-milestones{border-top:1px solid var(--border);margin-top:18px;padding-top:15px}
+.goal-milestones{border-top:1px solid var(--line);margin-top:18px;padding-top:15px}
 .goal-milestone-heading{font-size:10px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin-bottom:10px}
 .goal-milestone{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13px;cursor:pointer}
 .goal-milestone input{accent-color:var(--accent);width:15px;height:15px}
 .goal-milestone .done{text-decoration:line-through;color:var(--muted)}
 .goal-milestone-add{display:flex;gap:7px;margin-top:10px}
-.goal-milestone-add input{min-width:0;flex:1;border:1px solid var(--border);background:var(--surface-soft);border-radius:9px;padding:9px 11px;color:inherit;font:inherit;font-size:12px}
+.goal-milestone-add input{min-width:0;flex:1;border:1px solid var(--line);background:var(--surface-soft);border-radius:9px;padding:9px 11px;color:inherit;font:inherit;font-size:12px}
 .goal-milestone-add button{width:36px;border:0;border-radius:9px;background:var(--accent);color:white;display:grid;place-items:center;cursor:pointer}
 .goal-milestone-add button:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:760px){.goal-grid{grid-template-columns:1fr}.goal-card{padding:18px}}
@@ -195,11 +195,11 @@
 .record-detail-header h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.04em;margin:9px 0}
 .record-detail-header>p{color:var(--muted);line-height:1.65;white-space:pre-wrap;max-width:760px}
 .record-detail-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-.record-detail-meta span{font-size:12px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);padding:6px 9px;border-radius:999px}
+.record-detail-meta span{font-size:12px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);padding:6px 9px;border-radius:999px}
 .record-related{padding:18px}
 .record-related-list{display:grid;gap:8px}
-.record-related-item{width:100%;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:12px;color:var(--text);cursor:pointer}
-.record-related-item:hover{border-color:var(--accent);background:var(--surface-2)}
+.record-related-item{width:100%;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px;color:var(--text);cursor:pointer}
+.record-related-item:hover{border-color:var(--accent);background:var(--panel2)}
 .record-related-copy{display:grid;gap:4px;min-width:0;flex:1}
 .record-related-copy small{font-size:11px;color:var(--muted)}
 .record-related-copy b{font-size:13px;overflow-wrap:anywhere}
