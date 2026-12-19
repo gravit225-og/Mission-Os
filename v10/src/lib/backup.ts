@@ -1,5 +1,6 @@
 import { migrateWorkspacePayload } from './workspaceMigrations';
 import { validateDatabaseGraph, type IntegrityDatabase } from './database';
+import { validateConnections } from '../domain/connections';
 
 export type BackupPayload = Record<string, unknown> & {
   tasks: unknown[];
@@ -17,6 +18,8 @@ const COLLECTION_KEYS = [
   'habits',
   'trackers',
   'databases',
+  'sources',
+  'connections',
 ] as const;
 
 /**
@@ -67,6 +70,7 @@ export function extractBackupPayload(parsed: unknown): BackupPayload {
   if (!Array.isArray(payload.tasks) || !Array.isArray(payload.pages)) {
     throw new Error('Required workspace collections are missing');
   }
+  if (payload.connections !== undefined) validateConnections(payload.connections);
   if (payload.xp !== undefined && (typeof payload.xp !== 'number' || !Number.isFinite(payload.xp))) {
     throw new Error('Invalid workspace XP value');
   }
@@ -79,6 +83,46 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+
+function validateOptionalFields(
+  collection: unknown,
+  name: string,
+  fields: Record<string, (value: unknown) => boolean>,
+): void {
+  if (!Array.isArray(collection)) return;
+  const ids = new Set<string>();
+  for (const [index, item] of collection.entries()) {
+    if (!isObjectRecord(item)) continue; // The envelope validator reports malformed records.
+    const id = item.id as string;
+    if (ids.has(id)) throw new Error('Duplicate record ID in ' + name + ' at position ' + index);
+    ids.add(id);
+    for (const [field, isValid] of Object.entries(fields)) {
+      if (item[field] !== undefined && !isValid(item[field])) {
+        throw new Error('Invalid ' + name + ' field "' + field + '" at position ' + index);
+      }
+    }
+  }
+}
+
+const isString = (value: unknown): boolean => typeof value === 'string';
+const isBoolean = (value: unknown): boolean => typeof value === 'boolean';
+const isFiniteNumber = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value);
+const isStringArray = (value: unknown): boolean => Array.isArray(value) && value.every(isString);
+const isDateString = (value: unknown): boolean => isString(value) && value.length > 0 && Number.isFinite(Date.parse(value));
+
+function validateWorkspaceRecords(payload: BackupPayload): void {
+  const schemas: Array<[keyof BackupPayload, Record<string, (value: unknown) => boolean>]> = [
+    ['tasks', { title: isString, notes: isString, status: value => ['Inbox','Not started','In progress','Waiting','Completed'].includes(String(value)), priority: value => ['Low','Medium','High','Critical'].includes(String(value)), due: isString, projectId: isString, created: isDateString, completedAt: isDateString }],
+    ['projects', { name: isString, description: isString, status: value => ['Active','Paused','Completed'].includes(String(value)), color: isString, created: isDateString }],
+    ['goals', { title: isString, description: isString, targetDate: isString, status: value => ['Active','Paused','Completed'].includes(String(value)), created: isDateString, milestones: value => Array.isArray(value) && value.every(item => isObjectRecord(item) && isString(item.id) && isString(item.title) && isBoolean(item.done) && (item.completedAt === undefined || isDateString(item.completedAt))) }],
+    ['entries', { title: isString, content: isString, type: isString, date: isDateString, tags: isStringArray }],
+    ['pages', { title: isString, content: isString, updated: isDateString, favorite: isBoolean, parentId: value => value === null || isString(value), linkedPageIds: isStringArray, blocks: value => Array.isArray(value) && value.every(block => isObjectRecord(block) && isString(block.id) && ['paragraph','heading','bullet','numbered','quote','code'].includes(String(block.type)) && isString(block.text)) }],
+    ['habits', { name: isString, frequency: isString, doneDates: isStringArray }],
+    ['trackers', { name: isString, unit: isString, target: isFiniteNumber, entries: value => Array.isArray(value) && value.every(entry => isObjectRecord(entry) && isDateString(entry.date) && isFiniteNumber(entry.value)) }],
+  ];
+  for (const [key, fields] of schemas) validateOptionalFields(payload[key], String(key), fields);
+}
+
 /**
  * Validate data read from the primary browser store before the app trusts it.
  * This is intentionally non-mutating: a rejected IndexedDB snapshot remains
@@ -86,6 +130,24 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
  */
 export function validateStoredWorkspace<T>(value: unknown): T {
   const payload = extractBackupPayload(value);
+  validateWorkspaceRecords(payload);
+  const sources = payload.sources;
+  if (Array.isArray(sources)) {
+    const sourceTypes = ['conversation', 'article', 'video', 'paper', 'file', 'other'];
+    for (const [sourceIndex, source] of sources.entries()) {
+      if (!isObjectRecord(source) ||
+          typeof source.id !== 'string' || !source.id.trim() ||
+          typeof source.title !== 'string' || !source.title.trim() ||
+          !sourceTypes.includes(String(source.sourceType)) ||
+          typeof source.url !== 'string' ||
+          typeof source.notes !== 'string' ||
+          typeof source.capturedAt !== 'string' || !Number.isFinite(Date.parse(source.capturedAt)) ||
+          !Array.isArray(source.tags) || !source.tags.every(tag => typeof tag === 'string')) {
+        throw new Error('Invalid stored Memory source at position ' + sourceIndex);
+      }
+    }
+  }
+
   const databases = payload.databases;
   if (databases !== undefined) {
     if (!Array.isArray(databases)) {
