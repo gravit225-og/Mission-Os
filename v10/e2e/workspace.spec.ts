@@ -8,7 +8,7 @@ async function openNavigation(page: Page) {
 async function waitForWorkspaceReady(page: Page) {
   // The app hydrates IndexedDB asynchronously after a full page load.
   // Wait for the persistence indicator before asserting restored records.
-  await expect(page.getByText('Saved locally')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible({ timeout: 15000 });
 }
 
 async function openJournal(page: Page) {
@@ -20,7 +20,7 @@ test('creates a mission and keeps it after reload', async ({ page }) => {
   await page.goto('/');
   await waitForWorkspaceReady(page);
   await page.getByRole('button', { name: /quick add/i }).click();
-  await expect(page.getByRole('heading', { name: 'Quick capture' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Quick capture', exact: true })).toBeVisible();
   await page.getByLabel('Capture as').selectOption('mission');
   await page.getByLabel('Mission title').fill('E2E mission persistence check');
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
@@ -43,7 +43,7 @@ test('captures a journal entry and keeps it after reload', async ({ page }) => {
   await waitForWorkspaceReady(page);
   await openJournal(page);
   await page.getByRole('button', { name: 'Capture entry' }).click();
-  await expect(page.getByRole('heading', { name: 'Quick capture' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Quick capture', exact: true })).toBeVisible();
   await page.getByLabel('Title').fill('E2E journal persistence check');
   await page.getByLabel('Your thoughts').fill('A browser test verified journal capture.');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
@@ -262,7 +262,7 @@ test('reopens the app shell after the network is disconnected', async ({ page, c
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('complementary').getByRole('button', { name: 'Mission Control', exact: true })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText('Saved locally')).toBeVisible();
+  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible();
 });
 
 test('exports from one clean browser profile and restores into another', async ({ browser, page }) => {
