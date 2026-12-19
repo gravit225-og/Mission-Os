@@ -51,7 +51,7 @@ export default function QuickCaptureModal({ projects, onClose, onCapture }: Prop
         </label>
         <p className="muted-text">{selected.description}</p>
         <label>{kind === 'mission' ? 'Mission title' : kind === 'page' ? 'Page title' : 'Title (optional)'}
-          <input autoFocus value={title} onChange={event => setTitle(event.target.value)} placeholder={kind === 'mission' ? 'What needs to happen?' : 'Give this a title…'} required={kind === 'mission' || kind === 'page'}/>
+          <input autoFocus value={title} onChange={event => setTitle(event.target.value)} placeholder={kind === 'mission' ? 'What needs to happen?' : 'Give this a title…'} required={kind === 'mission' || kind === 'page' || kind === 'source'}/>
         </label>
         <label>{kind === 'mission' ? 'Notes' : 'Your content'}
           <textarea value={content} onChange={event => setContent(event.target.value)} placeholder="Capture the details while they're fresh…" rows={4}/>
