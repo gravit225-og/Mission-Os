@@ -208,3 +208,5 @@
 @media(max-width:640px){.record-related-item{gap:8px;padding:10px}.record-related-relation{max-width:85px;font-size:10px}.record-detail-header{padding-top:12px}}
 
 .record-inline-title{display:block;width:max-content;max-width:100%;padding:0;border:0;background:transparent;color:var(--text);font-size:13px;font-weight:700;text-align:left;cursor:pointer}.record-inline-title:hover{color:var(--accent);text-decoration:underline}
+
+.record-original-link{display:inline-flex;width:max-content;align-items:center;margin:4px 0 12px;color:var(--accent);font-size:12px;text-decoration:none}.record-original-link:hover{text-decoration:underline}
