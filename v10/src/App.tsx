@@ -1,6 +1,7 @@
 import QuickCaptureModal from './components/QuickCaptureModal';
 import LifeTimeline from './components/LifeTimeline';
 import MemoryLibrary from './components/MemoryLibrary';
+import Connections from './components/Connections';
 import type { CaptureCommand } from './domain/capture';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue, type PersistenceMode } from './lib/storage';
@@ -17,11 +18,11 @@ import {
   Star, Link2, Heading2, List, ListOrdered, Quote, Code2, ChevronUp, FilePlus2
 } from 'lucide-react';
 
-import type { TaskStatus, Priority, Task, Project, Entry, BlockType, ContentBlock, Page, Habit, Tracker, Goal as GoalRecord, DbPropertyType, DbProperty, DbRecord, DbSavedView, Database, State, Source } from './domain/types';
+import type { TaskStatus, Priority, Task, Project, Entry, BlockType, ContentBlock, Page, Habit, Tracker, Goal as GoalRecord, DbPropertyType, DbProperty, DbRecord, DbSavedView, Database, State, Source, Connection, ConnectionEntityType } from './domain/types';
 const KEY = 'mission-os-v10-workspace';
 const today = () => new Date().toISOString().slice(0,10);
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
-const empty:State = { tasks:[], projects:[], goals:[], entries:[], pages:[], habits:[], trackers:[], databases:[], sources:[], xp:0 };
+const empty:State = { tasks:[], projects:[], goals:[], entries:[], pages:[], habits:[], trackers:[], databases:[], sources:[], connections:[], xp:0 };
 function load():State {
   let raw: string | null = null;
   try {
@@ -45,6 +46,7 @@ const nav = [
   {label:'Journal',icon:NotebookPen,group:'PERSONAL'},
   {label:'Life timeline',icon:Clock3,group:'PERSONAL'},
   {label:'Memory',icon:Archive,group:'PERSONAL'},
+  {label:'Connections',icon:Link2,group:'PERSONAL'},
   {label:'Knowledge',icon:BookOpen,group:'PERSONAL'},
   {label:'Trackers',icon:Activity,group:'PERSONAL'},
   {label:'Reviews',icon:TrendingUp,group:'PERSONAL'},
@@ -106,6 +108,16 @@ export default function App() {
     const p:Page={id:uid(),title:title.trim(),content,updated:new Date().toISOString(),favorite:false,blocks:[{id:uid(),type:'paragraph',text:content}],parentId:null,linkedPageIds:[]};
     update(d=>({...d,pages:[p,...d.pages]})); setSelectedPage(p.id); setActive('Knowledge'); setModal(null); setToast('Page created');
   };
+  const addConnection = (fromType:ConnectionEntityType,fromId:string,toType:ConnectionEntityType,toId:string,label:string) => {
+    if(!fromId || !toId || fromId===toId && fromType===toType || !label.trim()) return;
+    update(d=>{
+      const duplicate=d.connections.some(c=>c.fromType===fromType&&c.fromId===fromId&&c.toType===toType&&c.toId===toId&&c.label.toLowerCase()===label.trim().toLowerCase());
+      if(duplicate) return d;
+      return {...d,connections:[{id:uid(),fromType,fromId,toType,toId,label:label.trim(),createdAt:new Date().toISOString()},...d.connections]};
+    });
+    setToast('Connection saved');
+  };
+  const deleteConnection = (id:string) => update(d=>({...d,connections:d.connections.filter(c=>c.id!==id)}));
   const addSource = (title:string,sourceType:Source['sourceType'],url:string,notes:string,tags:string[]) => {
     if(!title.trim()) return;
     update(d=>({...d,sources:[{id:uid(),title:title.trim(),sourceType,url:url.trim(),notes,capturedAt:new Date().toISOString(),tags},...d.sources]}));
@@ -223,6 +235,7 @@ export default function App() {
         {active==='Calendar'&&<CalendarView data={data}/>}
         {active==='Journal'&&<Journal data={data} onAdd={()=>openAdd('entry')} onDelete={id=>update(d=>({...d,entries:d.entries.filter(e=>e.id!==id)}))}/>}
         {active==='Life timeline'&&<LifeTimeline data={data}/> }
+        {active==='Connections'&&<Connections data={data} onAdd={addConnection} onDelete={deleteConnection} onNavigate={(type,id)=>{const destinations:Record<ConnectionEntityType,string>={mission:'Missions',project:'Projects',goal:'Goals',journal:'Journal',page:'Knowledge',source:'Memory'};setActive(destinations[type]);if(type==='page')setSelectedPage(id);}}/>}
         {active==='Memory'&&<MemoryLibrary sources={data.sources} onAdd={()=>setCaptureOpen(true)} onDelete={id=>update(d=>({...d,sources:d.sources.filter(source=>source.id!==id)}))}/>}
         {active==='Knowledge'&&<Knowledge data={data} selectedPage={currentPage} onAdd={()=>openAdd('page')} onSelect={setSelectedPage} onSave={(id,patch)=>update(d=>({...d,pages:d.pages.map(p=>p.id===id?{...p,...patch,updated:new Date().toISOString()}:p)}))} onDelete={id=>{update(d=>({...d,pages:d.pages.filter(p=>p.id!==id).map(p=>({...p,parentId:p.parentId===id?null:p.parentId,linkedPageIds:(p.linkedPageIds||[]).filter(x=>x!==id)}))}));setSelectedPage(null);}}/>}
         {active==='Trackers'&&<Trackers data={data} onAddHabit={()=>openAdd('habit')} onAddTracker={()=>openAdd('tracker')} onHabit={toggleHabit} onRecord={(id,value)=>update(d=>({...d,trackers:d.trackers.map(t=>t.id===id?{...t,entries:[...t.entries,{date:today(),value}]}:t)}))}/>}
