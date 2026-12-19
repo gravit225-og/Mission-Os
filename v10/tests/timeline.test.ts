@@ -17,11 +17,14 @@ describe('buildLifeTimeline', () => {
         { id: 't1', title: 'Finished project setup', notes: 'Done', status: 'Completed', priority: 'High', due: '', projectId: '', created: '2026-12-16T08:00:00Z', completedAt: '2026-12-18T12:00:00Z' },
         { id: 't2', title: 'Still open', notes: '', status: 'In progress', priority: 'Medium', due: '', projectId: '', created: '2026-12-18T08:00:00Z' },
       ],
-      habits: [{ id: 'h1', name: 'Read', frequency: 'Daily', doneDates: ['2026-12-18', '2026-12-17', '2026-12-18'] }],\n      goals: [{ id: 'g1', title: 'Learn', description: '', targetDate: '', status: 'Active', created: '2026-12-01', milestones: [{ id: 'm1', title: 'Finish lesson', done: true, completedAt: '2026-12-18T13:00:00Z' }] }],\n      sources: [{ id: 's1', title: 'Research source', sourceType: 'paper', url: 'https://example.org', notes: '', capturedAt: '2026-12-18T14:00:00Z', tags: [] }],
+      habits: [{ id: 'h1', name: 'Read', frequency: 'Daily', doneDates: ['2026-12-18', '2026-12-17', '2026-12-18'] }],
+      goals: [{ id: 'g1', title: 'Learn', description: '', targetDate: '', status: 'Active', created: '2026-12-01', milestones: [{ id: 'm1', title: 'Finish lesson', done: true, completedAt: '2026-12-18T13:00:00Z' }] }],
+      sources: [{ id: 's1', title: 'Research source', sourceType: 'paper', url: 'https://example.org', notes: '', capturedAt: '2026-12-18T14:00:00Z', tags: [] }],
     });
     expect(items.map(x => x.kind)).toEqual(['source', 'milestone', 'habit', 'mission-completed', 'journal', 'habit', 'life-event']);
     expect(items.map(x => x.title)).toContain('Finished project setup');
-    expect(items.filter(x => x.kind === 'habit')).toHaveLength(2);\n    expect(items.find(x => x.kind === 'milestone')?.detail).toBe('Goal: Learn');
+    expect(items.filter(x => x.kind === 'habit')).toHaveLength(2);
+    expect(items.find(x => x.kind === 'milestone')?.detail).toBe('Goal: Learn');
   });
 
   it('ignores invalid dates and does not invent completion dates for open missions', () => {
