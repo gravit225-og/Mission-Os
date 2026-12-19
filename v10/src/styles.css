@@ -239,3 +239,5 @@
 .workspace-linked-pages button{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);padding:9px;font-size:12px}
 .workspace-linked-pages button svg:last-child{margin-left:auto}
 @media(max-width:640px){.workspace-record-row{flex-wrap:wrap}.workspace-record-open{flex-wrap:wrap}.workspace-record-open small{margin-left:26px}.workspace-record-action{margin-left:auto}}
+
+.goal-title-link{display:block;width:100%;padding:0;margin:12px 0 7px;border:0;background:transparent;color:var(--text);font:700 18px 'Space Grotesk';text-align:left;cursor:pointer}.goal-title-link:hover{color:var(--accent)}
