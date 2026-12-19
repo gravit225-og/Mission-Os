@@ -95,6 +95,18 @@ describe('Mission OS backup validation', () => {
     expect(() => extractBackupPayload({ tasks: [], pages: [], xp: Number.NaN })).toThrow(/XP/i);
   });
 
+  it('accepts legacy backups that predate the Memory sources collection', () => {
+    expect(extractBackupPayload({ tasks: [], pages: [] }).sources).toBeUndefined();
+  });
+
+  it('rejects malformed stored Memory source records', () => {
+    const malformed = {
+      tasks: [], pages: [],
+      sources: [{ id: 'source-1', title: 'Broken source', sourceType: 'unknown', url: '', notes: '', capturedAt: 'not-a-date', tags: [] }],
+    };
+    expect(() => validateStoredWorkspace(malformed)).toThrow(/Memory source/i);
+  });
+
   it('rejects readable but malformed stored database structures', () => {
     const malformed = {
       tasks: [], pages: [], databases: [{
