@@ -591,3 +591,59 @@ test('filters and searches the life timeline without changing source records', a
   await expect(page.getByText('Timeline journal note')).toBeVisible();
   await expect(page.getByText('Timeline life event')).toBeVisible();
 });
+
+
+test('restores a complete workspace and its cross-pillar links in a clean browser context', async ({ page, browser }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [{ id:'restore-mission', title:'Restore verification mission', notes:'', status:'In progress', priority:'High', due:'', projectId:'', created:'2026-12-19T08:00:00.000Z' }],
+      projects: [], goals: [], entries: [],
+      pages: [{ id:'restore-page', title:'Restore verification page', content:'Restored knowledge content', updated:'2026-12-19T08:00:00.000Z', favorite:false, blocks:[{id:'restore-block',type:'paragraph',text:'Restored knowledge content'}], parentId:null, linkedPageIds:[] }],
+      habits: [], trackers: [], databases: [],
+      sources: [{ id:'restore-source', title:'Restore verification source', sourceType:'paper', url:'https://example.org/restore-source', notes:'Original source notes', capturedAt:'2026-12-19T08:00:00.000Z', tags:['restore','provenance'] }],
+      connections: [{ id:'restore-link', fromType:'mission', fromId:'restore-mission', toType:'source', toId:'restore-source', label:'informs', createdAt:'2026-12-19T08:00:00.000Z' }],
+      xp: 0,
+    }));
+  });
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  let json = '';
+  for await (const chunk of stream!) json += chunk.toString();
+  const backup = JSON.parse(json);
+  expect(backup.data.sources).toHaveLength(1);
+  expect(backup.data.connections).toHaveLength(1);
+
+  const cleanContext = await browser.newContext({ baseURL: 'http://127.0.0.1:4173' });
+  try {
+    const cleanPage = await cleanContext.newPage();
+    cleanPage.on('dialog', dialog => dialog.accept());
+    await cleanPage.goto('/');
+    await waitForWorkspaceReady(cleanPage);
+    await openNavigation(cleanPage);
+    await cleanPage.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+    await cleanPage.locator('input[type="file"]').setInputFiles({
+      name: 'mission-os-backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(json),
+    });
+    await expect(cleanPage.getByText('Backup restored')).toBeVisible();
+    await waitForWorkspaceReady(cleanPage);
+
+    await openNavigation(cleanPage);
+    await cleanPage.getByRole('complementary').getByRole('button', { name: 'Memory' }).click();
+    await expect(cleanPage.getByRole('heading', { name: 'Restore verification source' })).toBeVisible();
+
+    await openNavigation(cleanPage);
+    await cleanPage.getByRole('complementary').getByRole('button', { name: 'Connections' }).click();
+    await expect(cleanPage.getByRole('button', { name: 'Restore verification mission' })).toBeVisible();
+    await expect(cleanPage.getByRole('button', { name: 'Restore verification source' })).toBeVisible();
+  } finally {
+    await cleanContext.close();
+  }
+});
