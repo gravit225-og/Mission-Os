@@ -26,7 +26,7 @@ export default function MemoryLibrary({ sources, onAdd, onDelete }: { sources: S
       <h2>{source.title}</h2>
       {source.notes && <p>{source.notes}</p>}
       {source.url && <a href={source.url} target="_blank" rel="noreferrer"><ExternalLink size={13}/>Open original source</a>}
-      {!!source.tags.length && <div className="memory-tags">{source.tags.map(tag => <span key={tag}>#{tag}</span>)}</div>}
+      {!!(source.tags || []).length && <div className="memory-tags">{(source.tags || []).map(tag => <span key={tag}>#{tag}</span>)}</div>}
       <button className="icon-btn danger-hover memory-delete" aria-label={`Delete ${source.title}`} onClick={() => { if (confirm('Delete this saved source from Memory?')) onDelete(source.id); }}><Trash2 size={14}/></button>
     </article>)}</div> : <div className="panel timeline-empty"><BookOpen size={25}/><h2>{query ? 'No matching sources' : 'Your memory library is empty'}</h2><p>Save articles, videos, papers, conversations and files. Keep a note of why each source matters.</p>{!query && <button className="primary-btn" onClick={onAdd}><Plus size={15}/>Save your first source</button>}</div>}
   </section>;
