@@ -104,7 +104,12 @@ export default function App() {
     const p:Page={id:uid(),title:title.trim(),content,updated:new Date().toISOString(),favorite:false,blocks:[{id:uid(),type:'paragraph',text:content}],parentId:null,linkedPageIds:[]};
     update(d=>({...d,pages:[p,...d.pages]})); setSelectedPage(p.id); setActive('Knowledge'); setModal(null); setToast('Page created');
   };
-  const addSource = (title:string,sourceType:Source['sourceType'],url:string,notes:string,tags:string[]) => {\n    if(!title.trim()) return;\n    update(d=>({...d,sources:[{id:uid(),title:title.trim(),sourceType,url:url.trim(),notes,capturedAt:new Date().toISOString(),tags},...d.sources]}));\n    setToast('Source saved to Memory');\n  };\n  const handleCapture = (command:CaptureCommand) => {
+  const addSource = (title:string,sourceType:Source['sourceType'],url:string,notes:string,tags:string[]) => {
+    if(!title.trim()) return;
+    update(d=>({...d,sources:[{id:uid(),title:title.trim(),sourceType,url:url.trim(),notes,capturedAt:new Date().toISOString(),tags},...d.sources]}));
+    setToast('Source saved to Memory');
+  };
+  const handleCapture = (command:CaptureCommand) => {
     if(command.kind==='mission') addTask(command.title,command.priority,command.due,command.notes,command.projectId);
     else if(command.kind==='entry') addEntry(command.title,command.content,command.entryType,command.tags);
     else addPage(command.title,command.content);
@@ -122,7 +127,7 @@ export default function App() {
     if(!title.trim()) return;
     update(d=>({...d,goals:d.goals.map(g=>g.id===goalId?{...g,milestones:[...g.milestones,{id:uid(),title:title.trim(),done:false}]}:g)}));
   };
-  const toggleGoalMilestone = (goalId:string,milestoneId:string) => update(d=>({...d,goals:d.goals.map(g=>g.id===goalId?{...g,milestones:g.milestones.map(m=>m.id===milestoneId?{...m,done:!m.done}:m)}:g)}));
+  const toggleGoalMilestone = (goalId:string,milestoneId:string) => update(d=>({...d,goals:d.goals.map(g=>g.id===goalId?{...g,milestones:g.milestones.map(m=>m.id===milestoneId?{...m,done:!m.done,completedAt:!m.done?new Date().toISOString():undefined}:m)}:g)}));
   const updateGoalStatus = (goalId:string,status:GoalRecord['status']) => update(d=>({...d,goals:d.goals.map(g=>g.id===goalId?{...g,status}:g)}));
   const deleteGoal = (goalId:string) => update(d=>({...d,goals:d.goals.filter(g=>g.id!==goalId)}));
   const addTracker = (name:string,unit:string,target:number) => {
@@ -144,7 +149,8 @@ export default function App() {
         ...incoming,
         tasks: incoming.tasks,
         projects: incoming.projects ?? [],
-        goals: incoming.goals ?? [],\n        sources: incoming.sources ?? [],
+        goals: incoming.goals ?? [],
+        sources: incoming.sources ?? [],
         entries: incoming.entries ?? [],
         pages: incoming.pages.map((page: Page) => ({
           ...page,
@@ -282,7 +288,9 @@ function PageEditor({page,pages,onSelect,onSave,onDelete}:{page:Page;pages:Page[
  const [linkedPageIds,setLinkedPageIds]=useState<string[]>(page.linkedPageIds||[]);
  const [favorite,setFavorite]=useState(page.favorite);
  useEffect(()=>{setTitle(page.title);setBlocks(page.blocks?.length?page.blocks:[{id:uid(),type:'paragraph',text:page.content||''}]);setParentId(page.parentId||'');setLinkedPageIds(page.linkedPageIds||[]);setFavorite(page.favorite);},[page.id]);
- useEffect(()=>{const content=blocks.map(b=>b.text).join('\n\n');const t=window.setTimeout(()=>onSave({title,blocks,content,parentId:parentId||null,linkedPageIds,favorite}),500);return()=>window.clearTimeout(t);},[title,blocks,parentId,linkedPageIds,favorite]);
+ useEffect(()=>{const content=blocks.map(b=>b.text).join('
+
+');const t=window.setTimeout(()=>onSave({title,blocks,content,parentId:parentId||null,linkedPageIds,favorite}),500);return()=>window.clearTimeout(t);},[title,blocks,parentId,linkedPageIds,favorite]);
  const addBlock=(type:BlockType)=>setBlocks(b=>[...b,{id:uid(),type,text:''}]);
  const patchBlock=(id:string,text:string)=>setBlocks(b=>b.map(x=>x.id===id?{...x,text}:x));
  const moveBlock=(i:number,delta:number)=>setBlocks(b=>{const j=i+delta;if(j<0||j>=b.length)return b;const a=[...b];[a[i],a[j]]=[a[j],a[i]];return a;});
@@ -306,12 +314,15 @@ function Reviews({data,completion}:{data:State;completion:number}) {
 function exportDatabaseCsv(database:Database) {
  const headers=database.properties.map(p=>p.name);
  const rows=database.records.map(r=>database.properties.map(p=>{const v=r.values[p.id];return Array.isArray(v)?v.join(';'):String(v??'');}));
- const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r
+');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=database.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.csv';a.click();URL.revokeObjectURL(url);
 }
 function parseCsv(text:string):string[][] {
  const rows:string[][]=[];let row:string[]=[];let cell='';let quoted=false;
- for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===','&&!quoted){row.push(cell);cell='';}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.length))rows.push(row);row=[];cell='';}else cell+=c;}
+ for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===','&&!quoted){row.push(cell);cell='';}else if((c==='
+'||c==='\r')&&!quoted){if(c==='\r'&&text[i+1]==='
+')i++;row.push(cell);if(row.some(x=>x.length))rows.push(row);row=[];cell='';}else cell+=c;}
  row.push(cell);if(row.some(x=>x.length))rows.push(row);return rows;
 }
 function CsvImportPanel({database,onImport}:{database:Database;onImport:(records:DbRecord[])=>void}) {
