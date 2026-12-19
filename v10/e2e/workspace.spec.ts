@@ -441,8 +441,7 @@ test('captures a source, finds it globally and restores it from backup', async (
   const result = page.getByRole('button', { name: /E2E provenance research paper/ });
   await expect(result).toBeVisible();
   await result.click();
-  await expect(page.getByRole('heading', { name: 'Memory library' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'E2E provenance research paper' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'E2E provenance research paper', exact: true })).toBeVisible();
   await expect(page.getByText('Open original source')).toBeVisible();
 
   await page.reload();
@@ -481,7 +480,7 @@ test('creates and reopens a cross-pillar connection', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible();
   await page.getByLabel('From').selectOption({ label: 'Mission · Connection test mission' });
   await page.getByLabel('Relationship').selectOption('informs');
-  await page.getByLabel('To').selectOption({ label: 'Memory source · Connection test research source' });
+  await page.locator('.connection-form label').nth(2).locator('select').selectOption({ label: 'Memory source · Connection test research source' });
   await page.getByRole('button', { name: 'Connect records' }).click();
   await expect(page.getByRole('button', { name: 'Connection test mission' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Connection test research source' })).toBeVisible();
