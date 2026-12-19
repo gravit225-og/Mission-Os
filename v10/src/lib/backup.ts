@@ -88,7 +88,7 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 export function validateStoredWorkspace<T>(value: unknown): T {
   const payload = extractBackupPayload(value);
   const sources = payload.sources;
-  if (sources !== undefined) {
+  if (Array.isArray(sources)) {
     const sourceTypes = ['conversation', 'article', 'video', 'paper', 'file', 'other'];
     for (const [sourceIndex, source] of sources.entries()) {
       if (!isObjectRecord(source) ||
