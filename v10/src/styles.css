@@ -148,6 +148,16 @@
 
 /* Life Timeline */
 .life-timeline{max-width:980px;margin:0 auto}
+
+.timeline-tools{display:grid;gap:11px;margin:20px 0 22px}
+.timeline-search{display:flex;align-items:center;gap:9px;max-width:560px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--muted)}
+.timeline-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:12px}
+.timeline-search button{display:grid;place-items:center;border:0;background:transparent;color:var(--muted);padding:4px}
+.timeline-filters{display:flex;gap:7px;flex-wrap:wrap}
+.timeline-filters button{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--muted);padding:7px 11px;font-size:10px}
+.timeline-filters button.selected{border-color:#76574d;background:var(--accent-soft);color:var(--accent)}
+.timeline-reset{display:block;margin:12px auto 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--accent);font-size:11px}
+
 .timeline-count{align-self:center;padding:8px 12px;border:1px solid var(--line);border-radius:20px;color:var(--muted);font-size:11px;white-space:nowrap}
 .timeline-list{position:relative;margin:8px 0 0 8px}
 .timeline-day{display:grid;grid-template-columns:155px minmax(0,1fr);gap:18px;margin:0 0 22px}
