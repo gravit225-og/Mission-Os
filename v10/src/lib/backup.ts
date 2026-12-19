@@ -1,5 +1,6 @@
 import { migrateWorkspacePayload } from './workspaceMigrations';
 import { validateDatabaseGraph, type IntegrityDatabase } from './database';
+import { validateConnections } from '../domain/connections';
 
 export type BackupPayload = Record<string, unknown> & {
   tasks: unknown[];
@@ -18,6 +19,7 @@ const COLLECTION_KEYS = [
   'trackers',
   'databases',
   'sources',
+  'connections',
 ] as const;
 
 /**
@@ -68,6 +70,7 @@ export function extractBackupPayload(parsed: unknown): BackupPayload {
   if (!Array.isArray(payload.tasks) || !Array.isArray(payload.pages)) {
     throw new Error('Required workspace collections are missing');
   }
+  if (payload.connections !== undefined) validateConnections(payload.connections);
   if (payload.xp !== undefined && (typeof payload.xp !== 'number' || !Number.isFinite(payload.xp))) {
     throw new Error('Invalid workspace XP value');
   }
