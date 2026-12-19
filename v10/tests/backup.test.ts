@@ -10,6 +10,7 @@ const completeWorkspace = {
   pages: [{ id: 'page-1', title: 'Aerospace notes', linkedPageIds: ['page-2'] }, { id: 'page-2', title: 'Orbital mechanics' }],
   habits: [{ id: 'habit-1', name: 'Study', doneDates: [] }],
   trackers: [{ id: 'tracker-1', name: 'Reading', entries: [{ date: '2026-01-01', value: 2 }] }],
+  connections: [{ id: 'connection-1', fromType: 'project', fromId: 'project-1', toType: 'source', toId: 'source-1', label: 'informed by', createdAt: '2026-12-19T10:00:00.000Z' }],
   sources: [{ id: 'source-1', title: 'Orbital mechanics paper', sourceType: 'paper', url: 'https://example.org/paper', notes: 'Primary reference', capturedAt: '2026-12-19T10:00:00.000Z', tags: ['research'] }],
   databases: [{
     id: 'database-1',
@@ -37,6 +38,7 @@ describe('Mission OS backup validation', () => {
     expect(payload.databases).toEqual(completeWorkspace.databases);
     expect(payload.goals).toEqual(completeWorkspace.goals);
     expect(payload.sources).toEqual(completeWorkspace.sources);
+    expect(payload.connections).toEqual(completeWorkspace.connections);
   });
 
   it('accepts a version 1 backup envelope and returns its workspace payload', () => {
@@ -93,6 +95,22 @@ describe('Mission OS backup validation', () => {
 
   it('rejects non-finite XP values', () => {
     expect(() => extractBackupPayload({ tasks: [], pages: [], xp: Number.NaN })).toThrow(/XP/i);
+  });
+
+  it('accepts legacy backups that predate the Connections collection', () => {
+    expect(extractBackupPayload({ tasks: [], pages: [] }).connections).toBeUndefined();
+  });
+
+  it('rejects malformed or duplicate connection records', () => {
+    const malformed = { tasks: [], pages: [], connections: [
+      { id: 'c1', fromType: 'unknown', fromId: 'a', toType: 'source', toId: 'b', label: 'related', createdAt: '2026-12-19T10:00:00.000Z' },
+    ] };
+    expect(() => extractBackupPayload(malformed)).toThrow(/connection/i);
+    const duplicate = { tasks: [], pages: [], connections: [
+      { id: 'c1', fromType: 'project', fromId: 'a', toType: 'source', toId: 'b', label: 'related', createdAt: '2026-12-19T10:00:00.000Z' },
+      { id: 'c1', fromType: 'project', fromId: 'c', toType: 'source', toId: 'd', label: 'supports', createdAt: '2026-12-19T10:00:00.000Z' },
+    ] };
+    expect(() => extractBackupPayload(duplicate)).toThrow(/connection/i);
   });
 
   it('accepts legacy backups that predate the Memory sources collection', () => {
