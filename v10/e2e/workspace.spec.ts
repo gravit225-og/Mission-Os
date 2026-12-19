@@ -485,6 +485,12 @@ test('creates and reopens a cross-pillar connection', async ({ page }) => {
   await page.getByRole('button', { name: 'Connect records' }).click();
   await expect(page.getByRole('button', { name: 'Connection test mission' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Connection test research source' })).toBeVisible();
+  await page.getByRole('button', { name: 'Connection test mission' }).click();
+  await expect(page.getByRole('heading', { name: 'Connection test mission', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Related records' })).toBeVisible();
+  await page.getByRole('button', { name: 'Connection test research source' }).click();
+  await expect(page.getByRole('heading', { name: 'Connection test research source', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Connections' }).click();
   await expect.poll(() => page.evaluate(() => {
     const raw = localStorage.getItem('mission-os-v10-workspace');
     return raw ? JSON.parse(raw).connections?.some((connection: { fromId: string; toId: string; label: string }) =>
