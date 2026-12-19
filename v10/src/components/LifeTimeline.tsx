@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCircle2, NotebookPen, Sparkles } from 'lucide-react';
+import { BookOpen, CalendarDays, CheckCircle2, NotebookPen, Sparkles } from 'lucide-react';
 import { buildLifeTimeline, type TimelineKind } from '../domain/timeline';
 import type { State } from '../domain/types';
 
