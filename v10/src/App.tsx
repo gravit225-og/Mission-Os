@@ -320,8 +320,7 @@ function Reviews({data,completion}:{data:State;completion:number}) {
 function exportDatabaseCsv(database:Database) {
  const headers=database.properties.map(p=>p.name);
  const rows=database.records.map(r=>database.properties.map(p=>{const v=r.values[p.id];return Array.isArray(v)?v.join(';'):String(v??'');}));
- const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r
-');
+ const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=database.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.csv';a.click();URL.revokeObjectURL(url);
 }
 function parseCsv(text:string):string[][] {
