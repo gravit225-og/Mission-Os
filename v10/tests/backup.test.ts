@@ -149,6 +149,17 @@ describe('Mission OS backup validation', () => {
     expect(() => validateStoredWorkspace(malformed)).toThrow(/relationships are invalid/i);
   });
 
+  it('rejects malformed fields in persisted workspace records', () => {
+    expect(() => validateStoredWorkspace({ tasks: [{ id: 't1', title: 42 }], pages: [] })).toThrow(/tasks field "title"/i);
+    expect(() => validateStoredWorkspace({ tasks: [], pages: [{ id: 'p1', favorite: 'yes' }] })).toThrow(/pages field "favorite"/i);
+    expect(() => validateStoredWorkspace({ tasks: [], pages: [], goals: [{ id: 'g1', milestones: [{ id: 'm1', title: 'Broken', done: 'no' }] }] })).toThrow(/goals field "milestones"/i);
+    expect(() => validateStoredWorkspace({ tasks: [{ id: 't1' }, { id: 't1' }], pages: [] })).toThrow(/duplicate record ID/i);
+  });
+
+  it('accepts older records when newly introduced optional fields are absent', () => {
+    expect(() => validateStoredWorkspace({ tasks: [{ id: 'legacy-task' }], pages: [{ id: 'legacy-page' }] })).not.toThrow();
+  });
+
   it('does not mutate the supplied backup object', () => {
     const payload = { tasks: [], pages: [] };
     const envelope = { format: 'mission-os-backup', version: 1, data: payload };
