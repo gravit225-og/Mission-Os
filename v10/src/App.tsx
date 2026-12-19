@@ -187,13 +187,13 @@ export default function App() {
   const searchResults = useMemo(()=>{
     const q=query.trim().toLowerCase(); if(!q) return [];
     return [
-      ...data.tasks.filter(x=>x.title.toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Mission',action:()=>setActive('Missions')})),
-      ...data.projects.filter(x=>x.name.toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Project',action:()=>setActive('Projects')})),
+      ...data.tasks.filter(x=>(x.title+' '+x.notes+' '+x.status+' '+x.priority).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Mission',action:()=>setActive('Missions')})),
+      ...data.projects.filter(x=>(x.name+' '+x.description+' '+x.status).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Project',action:()=>setActive('Projects')})),
       ...data.sources.filter(x=>(x.title+' '+x.url+' '+x.notes+' '+(x.tags||[]).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Source',action:()=>setActive('Memory')})),
       ...data.entries.filter(x=>(x.title+' '+x.content+' '+(x.tags||[]).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Journal',action:()=>setActive('Journal')})),
       ...data.goals.filter(x=>(x.title+' '+x.description+' '+x.milestones.map(m=>m.title).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Goal',action:()=>setActive('Goals')})),
-      ...data.habits.filter(x=>x.name.toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Habit',action:()=>setActive('Trackers')})),
-      ...data.trackers.filter(x=>(x.name+' '+x.unit).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Tracker',action:()=>setActive('Trackers')})),
+      ...data.habits.filter(x=>(x.name+' '+x.frequency).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Habit',action:()=>setActive('Trackers')})),
+      ...data.trackers.filter(x=>(x.name+' '+x.unit+' '+x.entries.map(entry=>String(entry.value)).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Tracker',action:()=>setActive('Trackers')})),
       ...data.pages.filter(x=>(x.title+' '+x.content+' '+(x.blocks||[]).map(b=>b.text).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Page',action:()=>{setActive('Knowledge');setSelectedPage(x.id);}})),
       ...data.databases.flatMap(db=>db.records.filter(r=>db.properties.some(p=>String(r.values[p.id]??'').toLowerCase().includes(q))).map(r=>({id:r.id,title:String(r.values[db.properties[0]?.id]??'Untitled record')+' · '+db.name,type:'Database record',action:()=>setActive('Databases')}))),
     ].slice(0,12);
