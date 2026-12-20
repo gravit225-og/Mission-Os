@@ -138,10 +138,10 @@ describe('Mission OS local workspace storage', () => {
 
     const result = await loadWorkspace('workspace', () => readLegacy('workspace'), validateStoredWorkspace);
 
-    expect(result.mode).toBe('localStorage');
+    expect(result.mode).toBe('indexeddb');
     expect(result.value).toEqual(mirror);
     expect(result.recoveredFromIndexedDbError).toBe(true);
-    expect(await readIndexedDb('workspace')).toBeUndefined();
+    expect(await readIndexedDb('workspace')).toEqual(mirror);
   });
 
   it('keeps writes on the localStorage mirror while primary storage is in recovery mode', async () => {
