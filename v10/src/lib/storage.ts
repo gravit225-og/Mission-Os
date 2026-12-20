@@ -108,8 +108,19 @@ export async function loadWorkspace<T>(
     // Keep the IndexedDB failure visible to the UI so the user knows the
     // workspace was recovered from the localStorage mirror and can export it.
     const legacy = readLegacy();
+    const value = validate ? validate(legacy) : legacy;
+    if (invalidIndexedDbSnapshot) {
+      // The database itself is healthy. Rebuild its workspace record from the
+      // validated mirror so the next launch does not repeat recovery.
+      try {
+        await writeIndexedDb(key, value);
+        return { value, mode: 'indexeddb', recoveredFromIndexedDbError: true };
+      } catch {
+        // Keep using the validated local copy if the database cannot be repaired.
+      }
+    }
     return {
-      value: validate ? validate(legacy) : legacy,
+      value,
       mode: 'localStorage',
       recoveredFromIndexedDbError: true,
     };
