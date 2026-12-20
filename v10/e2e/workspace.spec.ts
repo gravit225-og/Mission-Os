@@ -199,7 +199,7 @@ test('shows persistent recovery guidance when IndexedDB cannot be read', async (
   await expect(page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' })).toBeVisible();
 });
 
-test('rejects a malformed but readable IndexedDB snapshot without overwriting it', async ({ page }) => {
+test('rejects and removes a malformed but readable IndexedDB snapshot', async ({ page }) => {
   await page.addInitScript(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('mission-os-local', 1);
@@ -252,7 +252,7 @@ test('rejects a malformed but readable IndexedDB snapshot without overwriting it
       db.close();
     }
   });
-  expect(storedPrimary).toEqual({ tasks: {}, pages: [] });
+  expect(storedPrimary).toBeUndefined();
 });
 
 test('reopens the app shell after the network is disconnected', async ({ page, context }) => {
