@@ -182,7 +182,7 @@ test('shows persistent recovery guidance when IndexedDB cannot be read', async (
   await expect(recoveryPanel).toContainText('local backup instead');
 
   const downloadPromise = page.waitForEvent('download');
-  await recoveryPanel.getByRole('button', { name: 'Export backup now' }).click();
+  await recoveryPanel.getByRole('button', { name: 'Export current state' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('mission-os-backup.json');
   // Exporting a copy does not claim to repair the broken primary database.
@@ -197,6 +197,41 @@ test('shows persistent recovery guidance when IndexedDB cannot be read', async (
   await openNavigation(page);
   await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' })).toBeVisible();
+});
+
+
+test('guides the user to restore when both browser workspace copies are damaged', async ({ page }) => {
+  const corruptRaw = '{not-valid-json';
+  await page.addInitScript(async (raw) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('mission-os-local', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('workspace');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction('workspace', 'readwrite');
+      transaction.objectStore('workspace').put({ tasks: {}, pages: [] }, 'mission-os-v10-workspace');
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    db.close();
+    localStorage.setItem('mission-os-v10-workspace', raw);
+  }, corruptRaw);
+
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+  const recoveryPanel = page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' });
+  await expect(recoveryPanel).toBeVisible();
+  await expect(recoveryPanel).toContainText('original unreadable data was preserved');
+  await expect(recoveryPanel.getByRole('button', { name: 'Restore from backup' })).toBeVisible();
+
+  const preserved = await page.evaluate(() => localStorage.getItem('mission-os-v10-workspace-corrupt-recovery'));
+  expect(preserved).toBe(corruptRaw);
 });
 
 test('rejects and removes a malformed but readable IndexedDB snapshot', async ({ page }) => {
