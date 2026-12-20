@@ -108,7 +108,7 @@ const isString = (value: unknown): boolean => typeof value === 'string';
 const isBoolean = (value: unknown): boolean => typeof value === 'boolean';
 const isFiniteNumber = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value);
 const isStringArray = (value: unknown): boolean => Array.isArray(value) && value.every(isString);
-const isDateString = (value: unknown): boolean => isString(value) && value.length > 0 && Number.isFinite(Date.parse(value));
+const isDateString = (value: unknown): boolean => typeof value === 'string' && value.length > 0 && Number.isFinite(Date.parse(value));
 
 function validateWorkspaceRecords(payload: BackupPayload): void {
   const schemas: Array<[keyof BackupPayload, Record<string, (value: unknown) => boolean>]> = [
