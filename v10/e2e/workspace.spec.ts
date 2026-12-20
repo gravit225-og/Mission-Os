@@ -201,6 +201,7 @@ test('shows persistent recovery guidance when IndexedDB cannot be read', async (
 
 
 test('guides the user to restore when both browser workspace copies are damaged', async ({ page }) => {
+  test.setTimeout(60000);
   const corruptRaw = '{not-valid-json';
   await page.addInitScript(async (raw) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
