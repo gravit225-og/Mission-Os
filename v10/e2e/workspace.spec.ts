@@ -316,7 +316,7 @@ test('rejects and removes a malformed but readable IndexedDB snapshot', async ({
       db.close();
     }
   });
-  expect(storedPrimary).toBeUndefined();
+  expect(storedPrimary).toMatchObject({ tasks: [{ id: 'valid-mirror-task', title: 'Keep valid mirror data' }], pages: [] });
 });
 
 test('reopens the app shell after the network is disconnected', async ({ page, context }) => {
