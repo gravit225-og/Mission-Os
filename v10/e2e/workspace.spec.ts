@@ -232,6 +232,35 @@ test('guides the user to restore when both browser workspace copies are damaged'
 
   const preserved = await page.evaluate(() => localStorage.getItem('mission-os-v10-workspace-corrupt-recovery'));
   expect(preserved).toBe(corruptRaw);
+
+  const backup = {
+    format: 'mission-os-backup',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: {
+      tasks: [{
+        id: 'recovery-restored-task',
+        title: 'Recovered from portable backup',
+        notes: 'Restored after both browser copies were damaged.',
+        status: 'Inbox',
+        priority: 'High',
+        due: '',
+        projectId: '',
+        created: new Date().toISOString(),
+      }],
+      pages: [],
+    },
+  };
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'mission-os-recovery-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await expect(page.getByText('Backup restored')).toBeVisible();
+  await waitForWorkspaceReady(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+  await expect(page.locator('.mission-list-main').getByText('Recovered from portable backup', { exact: true })).toBeVisible();
 });
 
 test('rejects and removes a malformed but readable IndexedDB snapshot', async ({ page }) => {
