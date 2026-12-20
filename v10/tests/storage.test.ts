@@ -18,6 +18,7 @@ async function readIndexedDb(key: string): Promise<unknown> {
     request.onerror = () => reject(request.error);
   });
   try {
+    if (!db.objectStoreNames.contains(STORE)) return undefined;
     return await new Promise((resolve, reject) => {
       const request = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
       request.onsuccess = () => resolve(request.result);
@@ -115,7 +116,7 @@ describe('Mission OS local workspace storage', () => {
     expect(result.recoveredFromIndexedDbError).toBe(true);
   });
 
-  it('rejects a readable but malformed IndexedDB snapshot and preserves it while using the local mirror', async () => {
+  it('rejects and removes a malformed IndexedDB snapshot while using the local mirror', async () => {
     const malformed = { tasks: {}, pages: [] };
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, 1);
@@ -140,7 +141,7 @@ describe('Mission OS local workspace storage', () => {
     expect(result.mode).toBe('localStorage');
     expect(result.value).toEqual(mirror);
     expect(result.recoveredFromIndexedDbError).toBe(true);
-    expect(await readIndexedDb('workspace')).toEqual(malformed);
+    expect(await readIndexedDb('workspace')).toBeUndefined();
   });
 
   it('keeps writes on the localStorage mirror while primary storage is in recovery mode', async () => {
