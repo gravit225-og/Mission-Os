@@ -74,6 +74,7 @@ export async function loadWorkspace<T>(
   readLegacy: () => T,
   validate?: WorkspaceValidator<T>,
 ): Promise<{ value: T; mode: PersistenceMode; recoveredFromIndexedDbError?: boolean }> {
+  let invalidIndexedDbSnapshot = false;
   try {
     const db = await openDatabase();
     try {
@@ -82,7 +83,12 @@ export async function loadWorkspace<T>(
       const saved = await idbRequest<T | undefined>(transaction.objectStore(STORE_NAME).get(key));
       await done;
       if (saved !== undefined) {
-        return { value: validate ? validate(saved) : saved, mode: 'indexeddb' };
+        try {
+          return { value: validate ? validate(saved) : saved, mode: 'indexeddb' };
+        } catch (error) {
+          invalidIndexedDbSnapshot = true;
+          throw error;
+        }
       }
 
       // One-time, non-destructive migration from the previous localStorage workspace.
@@ -94,6 +100,11 @@ export async function loadWorkspace<T>(
       db.close();
     }
   } catch {
+    // Remove only a snapshot that failed content validation. A transient
+    // database-open or transaction error must never trigger destructive cleanup.
+    if (invalidIndexedDbSnapshot) {
+      try { await removeIndexedDbValue(key); } catch { /* Preserve the local mirror and recovery path. */ }
+    }
     // Keep the IndexedDB failure visible to the UI so the user knows the
     // workspace was recovered from the localStorage mirror and can export it.
     const legacy = readLegacy();
