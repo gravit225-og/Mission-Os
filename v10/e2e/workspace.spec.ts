@@ -263,7 +263,7 @@ test('guides the user to restore when both browser workspace copies are damaged'
   await expect(page.locator('.mission-list-main').getByText('Recovered from portable backup', { exact: true })).toBeVisible();
 });
 
-test('rejects and removes a malformed but readable IndexedDB snapshot', async ({ page }) => {
+test('rejects and repairs a malformed but readable IndexedDB snapshot from the mirror', async ({ page }) => {
   await page.addInitScript(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('mission-os-local', 1);
