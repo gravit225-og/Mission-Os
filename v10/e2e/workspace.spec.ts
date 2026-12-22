@@ -54,8 +54,28 @@ test('captures a journal entry and keeps it after reload', async ({ page }) => {
   await page.reload();
   await waitForWorkspaceReady(page);
   await openJournal(page);
-  // The UI after a full reload is the persistence contract. IndexedDB is the
-  // primary store; localStorage is only a recovery mirror and may lag.
+  // Wait for the primary durable store, not merely the already-visible
+  // "Saved locally" indicator or the best-effort localStorage mirror.
+  await expect.poll(() => page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('mission-os-local', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<boolean>((resolve, reject) => {
+        const request = db.transaction('workspace', 'readonly').objectStore('workspace').get('mission-os-v10-workspace');
+        request.onsuccess = () => resolve(Boolean(request.result?.entries?.some((entry: { title: string }) => entry.title === 'E2E journal persistence check')));
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      db.close();
+    }
+  }), { timeout: 15000 }).toBe(true);
+
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openJournal(page);
   await expect(page.getByText('E2E journal persistence check', { exact: true })).toBeVisible({ timeout: 15000 });
 });
 
