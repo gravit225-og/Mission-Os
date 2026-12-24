@@ -4,6 +4,7 @@ import MemoryLibrary from './components/MemoryLibrary';
 import Connections from './components/Connections';
 import RecordDetail from './components/RecordDetail';
 import type { CaptureCommand } from './domain/capture';
+import { localDateKey } from './domain/dates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue, type PersistenceMode } from './lib/storage';
 import { extractBackupPayload, validateStoredWorkspace, CURRENT_WORKSPACE_SCHEMA_VERSION } from './lib/backup';
@@ -21,7 +22,7 @@ import {
 
 import type { TaskStatus, Priority, Task, Project, Entry, BlockType, ContentBlock, Page, Habit, Tracker, Goal as GoalRecord, DbPropertyType, DbProperty, DbRecord, DbSavedView, Database, State, Source, ConnectionEntityType } from './domain/types';
 const KEY = 'mission-os-v10-workspace';
-const today = () => new Date().toISOString().slice(0,10);
+const today = () => localDateKey();
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
 const empty:State = { tasks:[], projects:[], goals:[], entries:[], pages:[], habits:[], trackers:[], databases:[], sources:[], connections:[], xp:0 };
 function load():State {
