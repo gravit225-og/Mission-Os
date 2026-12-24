@@ -5,6 +5,36 @@
 **Planning window:** December 19–31, 2026  
 **Base audited:** `feature/storage-integrity-audit` at `932610b4ba9b47a4390fc7bd82f7be569aff0109`
 
+
+## Progress snapshot: December 24, 2026
+
+The sprint has moved beyond the original schedule in several integration areas. This snapshot records implementation evidence, not a release declaration.
+
+### Completed or implemented
+- Repository/codebase audit and shared domain types.
+- Unified Quick Capture for journal notes, ideas, learning, life events, missions, knowledge pages and source material.
+- Life Timeline projection, search, filters and direct record navigation.
+- First-class Memory source records with source type, reference URL, capture date, notes and tags.
+- Explicit cross-pillar connections between missions, projects, goals, journal entries, knowledge pages and sources.
+- Dedicated project, goal and knowledge record workspaces.
+- Keyboard-accessible global search navigation.
+- JSON backup/restore coverage for sources and relationships, including a clean-browser restore drill.
+- Offline app-shell and local capture browser coverage.
+- Storage validation, IndexedDB mirror recovery and guided backup restoration.
+- Dependency remediation: Vitest and jsdom upgraded; the latest completed dependency audit reported zero vulnerabilities.
+- Local-calendar date helper added to avoid UTC date-key drift for daily records; focused unit tests added. Latest full browser CI is still running for this change.
+
+### Remaining before V1 release candidate
+- Confirm the latest local-date commit passes all unit, build and desktop/mobile browser workflows.
+- Complete a real-device Android smoke test for capture, navigation, search and backup/restore. Browser emulation is useful but is not a substitute for checking the actual phone.
+- Resolve dependency reproducibility: `v10/package-lock.json` is not yet committed. Do not claim deterministic installs until this is addressed.
+- Review the full V1 acceptance checklist against actual persisted workflows, especially task/project/goal relationships and editing/deletion edge cases.
+- Run one final clean-profile backup/restore and offline smoke test on the release candidate.
+- Freeze feature additions by December 30; prioritize data integrity, recovery and mobile blockers over polish.
+
+**Current release status:** PR #8 remains a draft and is unmerged. A green CI run does not itself authorize merging or mean the product is released.
+
+---
 ## 1. Executive assessment
 
 Mission OS is not starting from zero. The V10 application already contains substantial working product surface:
