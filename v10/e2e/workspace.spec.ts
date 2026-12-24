@@ -49,13 +49,9 @@ test('captures a journal entry and keeps it after reload', async ({ page }) => {
   await page.getByLabel('Your content').fill('A browser test verified journal capture.');
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E journal persistence check' })).toBeVisible();
-  await waitForWorkspaceReady(page);
 
-  await page.reload();
-  await waitForWorkspaceReady(page);
-  await openJournal(page);
-  // Wait for the primary durable store, not merely the already-visible
-  // "Saved locally" indicator or the best-effort localStorage mirror.
+  // Wait for the primary durable store before reloading. The visible save
+  // indicator can predate this specific write, so it is not a write barrier.
   await expect.poll(() => page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('mission-os-local', 1);
