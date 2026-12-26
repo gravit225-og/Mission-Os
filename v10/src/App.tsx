@@ -4,7 +4,7 @@ import MemoryLibrary from './components/MemoryLibrary';
 import Connections from './components/Connections';
 import RecordDetail from './components/RecordDetail';
 import type { CaptureCommand } from './domain/capture';
-import { localDateKey } from './domain/dates';
+import { localDateKey, localDateKeyFromValue } from './domain/dates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue, type PersistenceMode } from './lib/storage';
 import { extractBackupPayload, validateStoredWorkspace, CURRENT_WORKSPACE_SCHEMA_VERSION } from './lib/backup';
@@ -347,7 +347,7 @@ function Reviews({data,completion}:{data:State;completion:number}) {
  if(period==='quarter'){start.setMonth(Math.floor(start.getMonth()/3)*3,1);}
  if(period==='year'){start.setMonth(0,1);}
  const startKey=localDateKey(start);
- const inPeriod=(value?:string)=>Boolean(value&&value.slice(0,10)>=startKey&&value.slice(0,10)<=endKey);
+ const inPeriod=(value?:string)=>{const key=localDateKeyFromValue(value);return Boolean(key&&key>=startKey&&key<=endKey);};
  const doneTasks=data.tasks.filter(t=>t.status==='Completed'&&inPeriod(t.completedAt));
  const journal=data.entries.filter(e=>inPeriod(e.date));
  const events=journal.filter(e=>e.type.toLowerCase()==='event');
@@ -356,7 +356,7 @@ function Reviews({data,completion}:{data:State;completion:number}) {
  const sources=data.sources.filter(s=>inPeriod(s.capturedAt));
  const pages=data.pages.filter(p=>inPeriod(p.updated));
  const weekStart=new Date(now.getFullYear(),now.getMonth(),now.getDate());weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7));
- const bars=Array.from({length:7},(_,i)=>{const d=new Date(weekStart);d.setDate(weekStart.getDate()+i);const key=localDateKey(d);return {label:d.toLocaleDateString('en',{weekday:'short'}),count:data.tasks.filter(t=>t.status==='Completed'&&t.completedAt?.slice(0,10)===key).length};});
+ const bars=Array.from({length:7},(_,i)=>{const d=new Date(weekStart);d.setDate(weekStart.getDate()+i);const key=localDateKey(d);return {label:d.toLocaleDateString('en',{weekday:'short'}),count:data.tasks.filter(t=>t.status==='Completed'&&localDateKeyFromValue(t.completedAt)===key).length};});
  const max=Math.max(1,...bars.map(b=>b.count));
  const periodNames={week:'Weekly',month:'Monthly',quarter:'Quarterly',year:'Yearly'};
  const rangeLabel=start.toLocaleDateString('en',{month:'short',day:'numeric',year:'numeric'})+' – '+now.toLocaleDateString('en',{month:'short',day:'numeric',year:'numeric'});
