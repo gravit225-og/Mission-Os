@@ -22,6 +22,15 @@ This checklist is a release gate, not a claim that every item has passed.
 
 These checks establish automated coverage only. They do not replace the manual device, cloud-security or deployed-build acceptance tests below.
 
+## Reproducible dependency installation
+
+- [ ] Generate and commit `v10/package-lock.json` from the reviewed dependency tree.
+- [ ] Change CI installation from `npm install` to `npm ci` after the lockfile is committed.
+- [ ] Verify a clean install, production build, unit suite and browser suite from the committed lockfile.
+- [ ] Confirm the enforced dependency audit passes against that exact locked tree.
+
+The current CI audit is being hardened to fail on reported vulnerabilities or audit-command errors. Until the lockfile is committed and CI uses `npm ci`, dependency installation is not fully reproducible.
+
 ## Manual browser acceptance tests
 
 ### Data persistence
