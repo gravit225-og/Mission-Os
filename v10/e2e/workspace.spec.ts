@@ -183,6 +183,62 @@ test('shows persistent recovery guidance when IndexedDB cannot be read', async (
   await expect(page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' })).toBeVisible();
 });
 
+test('rejects a malformed but readable IndexedDB snapshot without overwriting it', async ({ page }) => {
+  await page.addInitScript(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('mission-os-local', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('workspace');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction('workspace', 'readwrite');
+      transaction.objectStore('workspace').put({ tasks: {}, pages: [] }, 'mission-os-v10-workspace');
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    db.close();
+
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [{ id: 'valid-mirror-task', title: 'Keep valid mirror data', notes: '', status: 'Inbox', priority: 'Medium', due: '', projectId: '', created: new Date().toISOString() }],
+      projects: [], goals: [], entries: [], pages: [], habits: [], trackers: [], databases: [], xp: 0,
+    }));
+  });
+
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+  const recoveryPanel = page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' });
+  await expect(recoveryPanel).toBeVisible();
+  await expect(recoveryPanel).toContainText('local backup instead');
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+  await expect(page.locator('.mission-list-main').getByText('Keep valid mirror data', { exact: true })).toBeVisible();
+
+  // Autosave in recovery mode must update the mirror, not overwrite the rejected IndexedDB snapshot.
+  const storedPrimary = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('mission-os-local', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<unknown>((resolve, reject) => {
+        const request = db.transaction('workspace', 'readonly').objectStore('workspace').get('mission-os-v10-workspace');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
+  expect(storedPrimary).toEqual({ tasks: {}, pages: [] });
+});
+
 test('reopens the app shell after the network is disconnected', async ({ page, context }) => {
   await page.goto('/');
   await waitForWorkspaceReady(page);
