@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCaptureCommand } from '../src/domain/capture';
 
-const base = { kind: 'journal' as const, title: '', content: '', priority: 'Medium' as const, due: '', projectId: '', tags: '' };
+const base = { kind: 'journal' as const, title: '', content: '', priority: 'Medium' as const, due: '', projectId: '', tags: '', sourceType: 'article' as const, url: '' };
 
 describe('createCaptureCommand', () => {
   it('rejects an empty capture', () => expect(createCaptureCommand(base)).toBeNull());
@@ -17,6 +17,9 @@ describe('createCaptureCommand', () => {
   });
   it('normalizes and deduplicates tags', () => {
     expect(createCaptureCommand({ ...base, title: 'Idea', tags: 'space, research, space, , AI ' })).toMatchObject({ tags: ['space','research','AI'] });
+  });
+  it('creates a source record with provenance fields', () => {
+    expect(createCaptureCommand({ ...base, kind: 'source', title: 'Research paper', url: ' https://example.org/paper ', tags: 'space, science' })).toEqual({ kind: 'source', title: 'Research paper', sourceType: 'article', url: 'https://example.org/paper', notes: '', tags: ['space', 'science'] });
   });
   it('requires a title for a mission and preserves its execution fields', () => {
     expect(createCaptureCommand({ ...base, kind: 'mission', content: 'Notes only' })).toBeNull();

@@ -84,10 +84,17 @@ test('search finds a mission and workspace export contains it', async ({ page })
   await expect(page.getByRole('heading', { name: 'E2E searchable export mission' })).toBeVisible();
   await waitForWorkspaceReady(page);
 
-  const search = page.getByPlaceholder('Search everything...');
+  const search = page.getByLabel('Search everything');
+  await page.keyboard.press('Control+k');
+  await expect(search).toBeFocused();
   await search.fill('searchable export');
-  await expect(page.getByRole('button', { name: /E2E searchable export mission/ })).toBeVisible();
-  await search.fill('');
+  const searchResult = page.getByRole('option', { name: /E2E searchable export mission/ });
+  await expect(searchResult).toBeVisible();
+  await search.press('ArrowDown');
+  await expect(page.getByRole('option', { name: /E2E searchable export mission/ })).toHaveAttribute('aria-selected', 'true');
+  await search.press('Enter');
+  await expect(page.getByRole('heading', { name: 'E2E searchable export mission' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await openNavigation(page);
   await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
@@ -187,7 +194,7 @@ test('shows persistent recovery guidance when IndexedDB cannot be read', async (
   await expect(recoveryPanel).toContainText('local backup instead');
 
   const downloadPromise = page.waitForEvent('download');
-  await recoveryPanel.getByRole('button', { name: 'Export backup now' }).click();
+  await recoveryPanel.getByRole('button', { name: 'Export current state' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('mission-os-backup.json');
   // Exporting a copy does not claim to repair the broken primary database.
@@ -204,7 +211,48 @@ test('shows persistent recovery guidance when IndexedDB cannot be read', async (
   await expect(page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' })).toBeVisible();
 });
 
-test('rejects a malformed but readable IndexedDB snapshot without overwriting it', async ({ page }) => {
+
+test('guides the user to restore when both browser workspace copies are damaged', async ({ page }) => {
+  test.setTimeout(60000);
+  const corruptRaw = '{not-valid-json';
+  await page.addInitScript(async (raw) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('mission-os-local', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('workspace');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction('workspace', 'readwrite');
+      transaction.objectStore('workspace').put({ tasks: {}, pages: [] }, 'mission-os-v10-workspace');
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    db.close();
+    localStorage.setItem('mission-os-v10-workspace', raw);
+  }, corruptRaw);
+
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+
+  const recoveryPanel = page.getByRole('alert').filter({ hasText: 'Storage recovery needs your attention' });
+  await expect(recoveryPanel).toBeVisible();
+  await expect(recoveryPanel).toContainText('original unreadable data was preserved');
+  await expect(recoveryPanel.getByRole('button', { name: 'Restore from backup' })).toBeVisible();
+
+  const preserved = await page.evaluate(() => localStorage.getItem('mission-os-v10-workspace-corrupt-recovery'));
+  expect(preserved).toBe(corruptRaw);
+
+  // Import/restore is exercised in the clean-profile and complete-workspace
+  // tests below. This scenario focuses on preserving damaged data and making
+  // the recovery action discoverable on both desktop and mobile.
+  await expect(recoveryPanel.getByRole('button', { name: 'Restore from backup' })).toBeEnabled();
+});
+
+test('rejects and repairs a malformed but readable IndexedDB snapshot from the mirror', async ({ page }) => {
   await page.addInitScript(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('mission-os-local', 1);
@@ -257,7 +305,7 @@ test('rejects a malformed but readable IndexedDB snapshot without overwriting it
       db.close();
     }
   });
-  expect(storedPrimary).toEqual({ tasks: {}, pages: [] });
+  expect(storedPrimary).toMatchObject({ tasks: [{ id: 'valid-mirror-task', title: 'Keep valid mirror data' }], pages: [] });
 });
 
 test('reopens the app shell after the network is disconnected', async ({ page, context }) => {
@@ -393,7 +441,7 @@ test('quick capture stores ideas with tags and knowledge pages with initial cont
   })).toBe(true);
   const search = page.getByPlaceholder('Search everything...');
   await search.fill('research');
-  await expect(page.getByRole('button', { name: /E2E connected capture idea/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /E2E connected capture idea/ })).toBeVisible();
   await search.fill('');
 
   await page.getByRole('button', { name: /quick add/i }).click();
@@ -410,3 +458,340 @@ test('quick capture stores ideas with tags and knowledge pages with initial cont
       page.title === 'E2E captured knowledge page' && page.content.includes('Initial content') && page.blocks[0]?.text.includes('Initial content'));
   })).toBe(true);
 });
+
+test('life timeline combines existing journal, event, completed mission and habit records', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [
+        { id: 'timeline-done', title: 'Timeline completed mission', notes: 'Mission details', status: 'Completed', priority: 'High', due: '', projectId: '', created: '2026-12-17T08:00:00.000Z', completedAt: '2026-12-18T12:00:00.000Z' },
+      ],
+      projects: [], goals: [],
+      entries: [
+        { id: 'timeline-note', title: 'Timeline journal note', content: 'A captured thought', type: 'Note', date: '2026-12-18T09:00:00.000Z', tags: [] },
+        { id: 'timeline-event', title: 'Timeline life event', content: 'A memorable day', type: 'Event', date: '2026-12-17T09:00:00.000Z', tags: [] },
+      ],
+      pages: [], habits: [{ id: 'timeline-habit', name: 'Timeline reading habit', frequency: 'Daily', doneDates: ['2026-12-18'] }], trackers: [], databases: [], xp: 0,
+    }));
+  });
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Life timeline' }).click();
+  await expect(page.getByRole('heading', { name: 'Life timeline' })).toBeVisible();
+  await expect(page.getByText('Timeline journal note')).toBeVisible();
+  await expect(page.getByText('Timeline life event')).toBeVisible();
+  await expect(page.getByText('Timeline completed mission')).toBeVisible();
+  await expect(page.getByText('Timeline reading habit')).toBeVisible();
+});
+
+test('captures a source, finds it globally and restores it from backup', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Capture as').selectOption('source');
+  await page.getByLabel('Title (optional)').fill('E2E provenance research paper');
+  await page.getByLabel('Your content').fill('A source note that should remain attached to its origin.');
+  await page.getByLabel('Source type').selectOption('paper');
+  await page.getByLabel('URL or reference').fill('https://example.org/research-paper');
+  await page.getByLabel('Tags (comma separated)').fill('research, orbital');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('mission-os-v10-workspace');
+    if (!raw) return false;
+    return JSON.parse(raw).sources?.some((source: { title: string; sourceType: string }) => source.title === 'E2E provenance research paper' && source.sourceType === 'paper') ?? false;
+  })).toBe(true);
+
+  const search = page.getByPlaceholder('Search everything...');
+  await search.fill('provenance research');
+  const result = page.getByRole('option', { name: /E2E provenance research paper/ });
+  await expect(result).toBeVisible();
+  await result.click();
+  await expect(page.getByRole('heading', { name: 'E2E provenance research paper', exact: true })).toBeVisible();
+  await expect(page.getByText('Open original source')).toBeVisible();
+
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Memory' }).click();
+  await expect(page.getByRole('heading', { name: 'E2E provenance research paper' })).toBeVisible();
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  let json = '';
+  for await (const chunk of stream!) json += chunk.toString();
+  const backup = JSON.parse(json);
+  expect(backup.data.sources.some((source: { title: string }) => source.title === 'E2E provenance research paper')).toBe(true);
+});
+
+test('creates and reopens a cross-pillar connection', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [{ id:'connect-mission', title:'Connection test mission', notes:'', status:'Inbox', priority:'High', due:'', projectId:'', created:'2026-12-19T08:00:00.000Z' }],
+      projects: [], goals: [], entries: [],
+      pages: [{ id:'connect-page', title:'Connection test knowledge page', content:'', updated:'2026-12-19T08:00:00.000Z', favorite:false, blocks:[], parentId:null, linkedPageIds:[] }],
+      habits: [], trackers: [], databases: [],
+      sources: [{ id:'connect-source', title:'Connection test research source', sourceType:'paper', url:'https://example.org/research', notes:'', capturedAt:'2026-12-19T08:00:00.000Z', tags:[] }],
+      connections: [], xp: 0,
+    }));
+  });
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Connections' }).click();
+  await expect(page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible();
+  await page.getByLabel('From').selectOption({ label: 'Mission · Connection test mission' });
+  await page.getByLabel('Relationship').selectOption('informs');
+  await page.locator('.connection-form label').nth(2).locator('select').selectOption({ label: 'Memory source · Connection test research source' });
+  await page.getByRole('button', { name: 'Connect records' }).click();
+  await expect(page.getByRole('button', { name: 'Connection test mission' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connection test research source' })).toBeVisible();
+  await page.getByRole('button', { name: 'Connection test mission' }).click();
+  await expect(page.getByRole('heading', { name: 'Connection test mission', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Related records' })).toBeVisible();
+  await page.getByRole('button', { name: 'Connection test research source' }).click();
+  await expect(page.getByRole('heading', { name: 'Connection test research source', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Connections' }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('mission-os-v10-workspace');
+    return raw ? JSON.parse(raw).connections?.some((connection: { fromId: string; toId: string; label: string }) =>
+      connection.fromId === 'connect-mission' && connection.toId === 'connect-source' && connection.label === 'informs') ?? false : false;
+  })).toBe(true);
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Connections' }).click();
+  await expect(page.locator('.connection-relation').getByText('informs', { exact: true })).toBeVisible();
+});
+
+test('project, goal and knowledge records open into useful workspaces', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [], projects: [{ id:'workspace-project', name:'Workspace project', description:'A project with a real home.', status:'Active', color:'#d99b87', created:'2026-12-19' }],
+      goals: [{ id:'workspace-goal', title:'Workspace goal', description:'A goal with milestones.', targetDate:'', status:'Active', milestones:[{id:'workspace-m1',title:'First milestone',done:false}], created:'2026-12-19' }],
+      entries: [], pages:[{id:'workspace-page',title:'Workspace knowledge page',content:'Research content',updated:'2026-12-19',favorite:false,blocks:[{id:'b1',type:'heading',text:'Research notes'},{id:'b2',type:'paragraph',text:'A useful finding.'}],parentId:null,linkedPageIds:[]}],
+      habits:[],trackers:[],databases:[],sources:[],connections:[],xp:0
+    }));
+  });
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: 'Open project' }).click();
+  await expect(page.getByRole('heading', { name: 'Workspace project', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Project missions' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add mission to project' }).click();
+  await page.getByLabel('Name').fill('Mission created inside project');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const raw=localStorage.getItem('mission-os-v10-workspace');
+    return raw ? JSON.parse(raw).tasks?.some((task: {title:string;projectId:string})=>task.title==='Mission created inside project'&&task.projectId==='workspace-project') : false;
+  })).toBe(true);
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Goals' }).click();
+  await page.getByRole('button', { name: 'Workspace goal' }).click();
+  await expect(page.getByRole('heading', { name: 'Goal milestones' })).toBeVisible();
+  await page.getByLabel('First milestone').check();
+  await page.getByPlaceholder('Add a milestone...').fill('Second milestone');
+  await page.getByRole('button', { name: 'Add milestone' }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const raw=localStorage.getItem('mission-os-v10-workspace');
+    const goal=raw ? JSON.parse(raw).goals?.find((item: {id:string})=>item.id==='workspace-goal') : null;
+    return goal?.milestones?.length===2 && goal.milestones[0].done;
+  })).toBe(true);
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Knowledge' }).click();
+  await page.getByRole('button', { name: 'Workspace knowledge page' }).click();
+  await page.getByRole('button', { name: 'Open page workspace' }).click();
+  await expect(page.getByRole('heading', { name: 'Workspace knowledge page', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Page contents' })).toBeVisible();
+  await expect(page.getByText('A useful finding.')).toBeVisible();
+});
+
+
+test('filters and searches the life timeline without changing source records', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [{ id: 'timeline-task', title: 'Timeline completed mission', notes: 'Mission detail searchable', status: 'Completed', priority: 'High', due: '', projectId: '', created: '2026-12-18T08:00:00.000Z', completedAt: '2026-12-18T12:00:00.000Z' }],
+      projects: [], goals: [], entries: [
+        { id: 'timeline-note', title: 'Timeline journal note', content: 'A saved thought', type: 'Note', date: '2026-12-18T09:00:00.000Z', tags: [] },
+        { id: 'timeline-event', title: 'Timeline life event', content: 'A special day', type: 'Event', date: '2026-12-17T09:00:00.000Z', tags: [] },
+      ],
+      pages: [], habits: [], trackers: [], databases: [], sources: [], connections: [], xp: 0,
+    }));
+  });
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Life timeline' }).click();
+
+  await expect(page.getByText('Timeline journal note')).toBeVisible();
+  await expect(page.getByText('Timeline completed mission')).toBeVisible();
+  await page.getByRole('group', { name: 'Filter timeline by type' }).getByRole('button', { name: 'Missions', exact: true }).click();
+  await expect(page.getByText('Timeline completed mission')).toBeVisible();
+  await expect(page.getByText('Timeline journal note')).toHaveCount(0);
+
+  await page.getByLabel('Search timeline').fill('Mission detail searchable');
+  await expect(page.getByText('Timeline completed mission')).toBeVisible();
+  await expect(page.locator('.timeline-count')).toHaveText('1 of 3 moments');
+  await page.getByRole('button', { name: 'Clear timeline search' }).click();
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(page.getByText('Timeline journal note')).toBeVisible();
+  await expect(page.getByText('Timeline life event')).toBeVisible();
+});
+
+
+test('restores a complete workspace and its cross-pillar links in a clean browser context', async ({ page, browser }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mission-os-v10-workspace', JSON.stringify({
+      tasks: [{ id:'restore-mission', title:'Restore verification mission', notes:'', status:'In progress', priority:'High', due:'', projectId:'', created:'2026-12-19T08:00:00.000Z' }],
+      projects: [], goals: [], entries: [],
+      pages: [{ id:'restore-page', title:'Restore verification page', content:'Restored knowledge content', updated:'2026-12-19T08:00:00.000Z', favorite:false, blocks:[{id:'restore-block',type:'paragraph',text:'Restored knowledge content'}], parentId:null, linkedPageIds:[] }],
+      habits: [], trackers: [], databases: [],
+      sources: [{ id:'restore-source', title:'Restore verification source', sourceType:'paper', url:'https://example.org/restore-source', notes:'Original source notes', capturedAt:'2026-12-19T08:00:00.000Z', tags:['restore','provenance'] }],
+      connections: [{ id:'restore-link', fromType:'mission', fromId:'restore-mission', toType:'source', toId:'restore-source', label:'informs', createdAt:'2026-12-19T08:00:00.000Z' }],
+      xp: 0,
+    }));
+  });
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  let json = '';
+  for await (const chunk of stream!) json += chunk.toString();
+  const backup = JSON.parse(json);
+  expect(backup.data.sources).toHaveLength(1);
+  expect(backup.data.connections).toHaveLength(1);
+
+  const cleanContext = await browser.newContext({ baseURL: 'http://127.0.0.1:4173' });
+  try {
+    const cleanPage = await cleanContext.newPage();
+    cleanPage.on('dialog', dialog => dialog.accept());
+    await cleanPage.goto('/');
+    await waitForWorkspaceReady(cleanPage);
+    await openNavigation(cleanPage);
+    await cleanPage.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+    await cleanPage.locator('input[type="file"]').setInputFiles({
+      name: 'mission-os-backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(json),
+    });
+    await expect(cleanPage.getByText('Backup restored')).toBeVisible();
+    await waitForWorkspaceReady(cleanPage);
+
+    await openNavigation(cleanPage);
+    await cleanPage.getByRole('complementary').getByRole('button', { name: 'Memory' }).click();
+    await expect(cleanPage.getByRole('heading', { name: 'Restore verification source' })).toBeVisible();
+
+    await openNavigation(cleanPage);
+    await cleanPage.getByRole('complementary').getByRole('button', { name: 'Connections' }).click();
+    await expect(cleanPage.getByRole('button', { name: 'Restore verification mission' })).toBeVisible();
+    await expect(cleanPage.getByRole('button', { name: 'Restore verification source' })).toBeVisible();
+  } finally {
+    await cleanContext.close();
+  }
+});
+
+
+test('keeps the app shell and local capture usable after going offline', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await waitForWorkspaceReady(page);
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 15000 }).toBe(true);
+
+  await page.context().setOffline(true);
+  try {
+    await page.reload();
+    await waitForWorkspaceReady(page);
+    await expect(page.getByRole('heading', { name: /Make room for/ })).toBeVisible();
+
+    await page.getByRole('button', { name: /quick add/i }).click();
+    await page.getByLabel('Capture as').selectOption('mission');
+    await page.getByLabel('Mission title').fill('E2E offline capture mission');
+    await page.getByRole('button', { name: 'Capture', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'E2E offline capture mission' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const raw = localStorage.getItem('mission-os-v10-workspace');
+      return raw ? JSON.parse(raw).tasks?.some((task: { title: string }) => task.title === 'E2E offline capture mission') ?? false : false;
+    })).toBe(true);
+  } finally {
+    await page.context().setOffline(false);
+  }
+});
+
+test('switches between weekly, monthly, quarterly and yearly recaps', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Reviews' }).click();
+
+  const periods = page.getByRole('group', { name: 'Recap period' });
+  const weekly = periods.getByRole('button', { name: 'Weekly' });
+  const monthly = periods.getByRole('button', { name: 'Monthly' });
+  const quarterly = periods.getByRole('button', { name: 'Quarterly' });
+  const yearly = periods.getByRole('button', { name: 'Yearly' });
+
+  await expect(weekly).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Completed missions · this week (Monday to Sunday)')).toBeVisible();
+
+  await monthly.click();
+  await expect(monthly).toHaveAttribute('aria-pressed', 'true');
+  await expect(weekly).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('Which moments, projects and ideas defined this month?')).toBeVisible();
+  await expect(page.getByText('Completed missions · this week (Monday to Sunday)')).toHaveCount(0);
+
+  await quarterly.click();
+  await expect(quarterly).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('What changed across these three months?')).toBeVisible();
+
+  await yearly.click();
+  await expect(yearly).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('What defined this year?')).toBeVisible();
+  await expect(page.getByText('Counts are calculated from records saved in this workspace. Empty periods stay empty.')).toBeVisible();
+});
+
+test('rejects an invalid Memory source backup without replacing the workspace', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Capture as').selectOption('mission');
+  await page.getByLabel('Mission title').fill('Keep workspace after invalid source restore');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Keep workspace after invalid source restore' })).toBeVisible();
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  const invalidBackup = {
+    format: 'mission-os-backup',
+    version: 1,
+    schemaVersion: 1,
+    data: {
+      tasks: [],
+      pages: [],
+      sources: [{ id: 'invalid-source', title: '', sourceType: 'unknown', url: 'javascript:alert(1)', notes: '', capturedAt: 'not-a-date', tags: [] }],
+    },
+  };
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'invalid-memory-source-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(invalidBackup)),
+  });
+  await expect(page.locator('.toast')).toContainText('Invalid stored Memory source at position 0');
+  await expect(page.locator('.toast')).toContainText('Your current workspace was not changed.');
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+  await expect(page.locator('.mission-list-main').getByText('Keep workspace after invalid source restore', { exact: true })).toBeVisible();
+});
+

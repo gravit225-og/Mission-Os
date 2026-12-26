@@ -7,9 +7,40 @@ This checklist is a release gate, not a claim that every item has passed.
 - [x] TypeScript project build (tsc -b)
 - [x] Vite production bundle build
 - [x] GitHub Actions workflow on the V10 feature branch
-- [ ] Automated unit/component test suite
-- [ ] Browser end-to-end test suite
-- [ ] Dependency vulnerability review
+- [x] Automated unit/component test suite (64 tests passed across 6 files)
+- [x] Browser end-to-end test suite (42 desktop/mobile tests passed)
+- [x] Dependency vulnerability review (npm audit: 0 vulnerabilities on the tested commit)
+
+## CI evidence (26 December 2026)
+
+- Tested branch commit: `079da961292c5cb0c4fa4dfe5a8b5f0a9a041f1a`.
+- Unit suite: 64 passed across 6 test files.
+- Playwright: 42 passed across desktop and mobile browser projects.
+- TypeScript project build and Vite production build: passed.
+- Dependency installation audit: 0 vulnerabilities (0 info, low, moderate, high or critical).
+- Both GitHub Actions workflows completed successfully for this commit. The dependency audit is enforced as a failing release check and reported 0 vulnerabilities.
+
+These checks establish automated coverage only. They do not replace the manual device, cloud-security or deployed-build acceptance tests below.
+
+## Sprint 0 audit and hardening (26 December 2026)
+
+- Added direct browser coverage for Weekly, Monthly, Quarterly and Yearly recap navigation.
+- Repaired the prerequisite PR #7 Quick Capture E2E flows and added accessible dialog semantics; its latest desktop/mobile browser suite passed 22/22.
+- Aligned the weekly chart with the Monday-to-Sunday calendar week used by recap totals.
+- Converted stored timestamps to device-local calendar dates before recap aggregation; date-only values remain calendar dates.
+- Applied full workspace-record validation before accepting imported backups.
+- Rejects duplicate Memory source IDs.
+- Preserves the last-known-good IndexedDB snapshot if both the primary write and localStorage fallback fail.
+- The latest automated verification is recorded above. Manual Android, deployed-build and cloud-security acceptance checks remain open.
+
+## Reproducible dependency installation
+
+- [ ] Generate and commit `v10/package-lock.json` from the reviewed dependency tree.
+- [ ] Change CI installation from `npm install` to `npm ci` after the lockfile is committed.
+- [ ] Verify a clean install, production build, unit suite and browser suite from the committed lockfile.
+- [ ] Confirm the enforced dependency audit passes against that exact locked tree.
+
+The current CI audit is being hardened to fail on reported vulnerabilities or audit-command errors. Until the lockfile is committed and CI uses `npm ci`, dependency installation is not fully reproducible.
 
 ## Manual browser acceptance tests
 

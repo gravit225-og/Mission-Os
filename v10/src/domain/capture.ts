@@ -1,6 +1,6 @@
 import type { Priority } from './types';
 
-export type CaptureKind = 'mission' | 'journal' | 'idea' | 'learning' | 'event' | 'page';
+export type CaptureKind = 'mission' | 'journal' | 'idea' | 'learning' | 'event' | 'page' | 'source';
 
 export type CaptureDraft = {
   kind: CaptureKind;
@@ -10,12 +10,15 @@ export type CaptureDraft = {
   due: string;
   projectId: string;
   tags: string;
+  sourceType: 'conversation' | 'article' | 'video' | 'paper' | 'file' | 'other';
+  url: string;
 };
 
 export type CaptureCommand =
   | { kind: 'mission'; title: string; notes: string; priority: Priority; due: string; projectId: string }
   | { kind: 'entry'; title: string; content: string; entryType: 'Note' | 'Idea' | 'Learning' | 'Event'; tags: string[] }
-  | { kind: 'page'; title: string; content: string };
+  | { kind: 'page'; title: string; content: string }
+  | { kind: 'source'; title: string; sourceType: 'conversation' | 'article' | 'video' | 'paper' | 'file' | 'other'; url: string; notes: string; tags: string[] };
 
 export function createCaptureCommand(draft: CaptureDraft): CaptureCommand | null {
   const title = draft.title.trim();
@@ -32,6 +35,11 @@ export function createCaptureCommand(draft: CaptureDraft): CaptureCommand | null
       due: draft.due,
       projectId: draft.projectId,
     };
+  }
+
+  if (draft.kind === 'source') {
+    if (!title) return null;
+    return { kind: 'source', title, sourceType: draft.sourceType, url: draft.url.trim(), notes: content, tags: [...new Set(draft.tags.split(',').map(tag => tag.trim()).filter(Boolean))] };
   }
 
   if (draft.kind === 'page') {

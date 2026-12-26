@@ -74,6 +74,7 @@ export async function loadWorkspace<T>(
   readLegacy: () => T,
   validate?: WorkspaceValidator<T>,
 ): Promise<{ value: T; mode: PersistenceMode; recoveredFromIndexedDbError?: boolean }> {
+  let invalidIndexedDbSnapshot = false;
   try {
     const db = await openDatabase();
     try {
@@ -82,7 +83,12 @@ export async function loadWorkspace<T>(
       const saved = await idbRequest<T | undefined>(transaction.objectStore(STORE_NAME).get(key));
       await done;
       if (saved !== undefined) {
-        return { value: validate ? validate(saved) : saved, mode: 'indexeddb' };
+        try {
+          return { value: validate ? validate(saved) : saved, mode: 'indexeddb' };
+        } catch (error) {
+          invalidIndexedDbSnapshot = true;
+          throw error;
+        }
       }
 
       // One-time, non-destructive migration from the previous localStorage workspace.
@@ -94,11 +100,27 @@ export async function loadWorkspace<T>(
       db.close();
     }
   } catch {
+    // Remove only a snapshot that failed content validation. A transient
+    // database-open or transaction error must never trigger destructive cleanup.
+    if (invalidIndexedDbSnapshot) {
+      try { await removeIndexedDbValue(key); } catch { /* Preserve the local mirror and recovery path. */ }
+    }
     // Keep the IndexedDB failure visible to the UI so the user knows the
     // workspace was recovered from the localStorage mirror and can export it.
     const legacy = readLegacy();
+    const value = validate ? validate(legacy) : legacy;
+    if (invalidIndexedDbSnapshot) {
+      // The database itself is healthy. Rebuild its workspace record from the
+      // validated mirror so the next launch does not repeat recovery.
+      try {
+        await writeIndexedDb(key, value);
+        return { value, mode: 'indexeddb', recoveredFromIndexedDbError: true };
+      } catch {
+        // Keep using the validated local copy if the database cannot be repaired.
+      }
+    }
     return {
-      value: validate ? validate(legacy) : legacy,
+      value,
       mode: 'localStorage',
       recoveredFromIndexedDbError: true,
     };
@@ -137,14 +159,15 @@ async function saveWorkspaceNow<T>(key: string, value: T, options: SaveWorkspace
     }
     return 'indexeddb';
   } catch {
-    // Avoid loading an older IndexedDB snapshot if the latest write had to fall back.
-    try { await removeIndexedDbValue(key); } catch { /* Best effort; local fallback still works. */ }
+    // Persist the fallback before removing the last-known-good primary snapshot.
+    // If both writes fail, the previous IndexedDB value remains recoverable.
     try {
       localStorage.setItem(key, JSON.stringify(value));
-      return 'localStorage';
     } catch {
       throw new Error('Could not save this workspace in browser storage. Export a backup before continuing.');
     }
+    try { await removeIndexedDbValue(key); } catch { /* The validated local mirror remains available. */ }
+    return 'localStorage';
   }
 }
 

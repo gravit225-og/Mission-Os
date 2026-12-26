@@ -18,6 +18,7 @@ async function readIndexedDb(key: string): Promise<unknown> {
     request.onerror = () => reject(request.error);
   });
   try {
+    if (!db.objectStoreNames.contains(STORE)) return undefined;
     return await new Promise((resolve, reject) => {
       const request = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
       request.onsuccess = () => resolve(request.result);
@@ -115,7 +116,7 @@ describe('Mission OS local workspace storage', () => {
     expect(result.recoveredFromIndexedDbError).toBe(true);
   });
 
-  it('rejects a readable but malformed IndexedDB snapshot and preserves it while using the local mirror', async () => {
+  it('rejects and removes a malformed IndexedDB snapshot while using the local mirror', async () => {
     const malformed = { tasks: {}, pages: [] };
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, 1);
@@ -137,10 +138,10 @@ describe('Mission OS local workspace storage', () => {
 
     const result = await loadWorkspace('workspace', () => readLegacy('workspace'), validateStoredWorkspace);
 
-    expect(result.mode).toBe('localStorage');
+    expect(result.mode).toBe('indexeddb');
     expect(result.value).toEqual(mirror);
     expect(result.recoveredFromIndexedDbError).toBe(true);
-    expect(await readIndexedDb('workspace')).toEqual(malformed);
+    expect(await readIndexedDb('workspace')).toEqual(mirror);
   });
 
   it('keeps writes on the localStorage mirror while primary storage is in recovery mode', async () => {
@@ -151,6 +152,28 @@ describe('Mission OS local workspace storage', () => {
     await expect(saveWorkspace('workspace', next, { preferLocalStorage: true })).resolves.toBe('localStorage');
 
     expect(JSON.parse(localStorage.getItem('workspace')!)).toEqual(next);
+    expect(await readIndexedDb('workspace')).toEqual(original);
+  });
+
+  it('preserves the last known good IndexedDB snapshot if both new writes fail', async () => {
+    const original = { tasks: [{ id: 'last-known-good' }], pages: [] };
+    await saveWorkspace('workspace', original);
+
+    const putSpy = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new Error('Simulated IndexedDB write failure');
+    });
+    const storageSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('Simulated localStorage quota failure');
+    });
+
+    try {
+      await expect(saveWorkspace('workspace', { tasks: [{ id: 'unsaved' }], pages: [] }))
+        .rejects.toThrow(/Could not save this workspace/i);
+    } finally {
+      putSpy.mockRestore();
+      storageSpy.mockRestore();
+    }
+
     expect(await readIndexedDb('workspace')).toEqual(original);
   });
 
