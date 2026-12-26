@@ -9,7 +9,7 @@ export function localDateKey(date: Date = new Date()): string {
 /** Converts a stored date or timestamp to the device's local calendar date. */
 export function localDateKeyFromValue(value?: string): string | undefined {
   if (!value) return undefined;
-  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return undefined;
   return localDateKey(parsed);
