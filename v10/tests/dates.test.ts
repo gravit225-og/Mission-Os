@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localDateKey } from '../src/domain/dates';
+import { localDateKey, localDateKeyFromValue } from '../src/domain/dates';
 
 describe('localDateKey', () => {
   it('formats the device-local calendar date without converting it to UTC', () => {
@@ -14,5 +14,22 @@ describe('localDateKey', () => {
 
   it('uses the current local date when no date is supplied', () => {
     expect(localDateKey()).toBe(localDateKey(new Date()));
+  });
+});
+
+
+describe('localDateKeyFromValue', () => {
+  it('preserves date-only calendar values without timezone conversion', () => {
+    expect(localDateKeyFromValue('2026-12-26')).toBe('2026-12-26');
+  });
+
+  it('converts stored timestamps using the device local timezone', () => {
+    const timestamp = '2026-12-26T20:30:00.000Z';
+    expect(localDateKeyFromValue(timestamp)).toBe(localDateKey(new Date(timestamp)));
+  });
+
+  it('returns undefined for missing or invalid values', () => {
+    expect(localDateKeyFromValue()).toBeUndefined();
+    expect(localDateKeyFromValue('not-a-date')).toBeUndefined();
   });
 });
