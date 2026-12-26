@@ -159,14 +159,15 @@ async function saveWorkspaceNow<T>(key: string, value: T, options: SaveWorkspace
     }
     return 'indexeddb';
   } catch {
-    // Avoid loading an older IndexedDB snapshot if the latest write had to fall back.
-    try { await removeIndexedDbValue(key); } catch { /* Best effort; local fallback still works. */ }
+    // Persist the fallback before removing the last-known-good primary snapshot.
+    // If both writes fail, the previous IndexedDB value remains recoverable.
     try {
       localStorage.setItem(key, JSON.stringify(value));
-      return 'localStorage';
     } catch {
       throw new Error('Could not save this workspace in browser storage. Export a backup before continuing.');
     }
+    try { await removeIndexedDbValue(key); } catch { /* The validated local mirror remains available. */ }
+    return 'localStorage';
   }
 }
 
