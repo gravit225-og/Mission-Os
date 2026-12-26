@@ -21,6 +21,7 @@ describe('localDateKey', () => {
 describe('localDateKeyFromValue', () => {
   it('preserves date-only calendar values without timezone conversion', () => {
     expect(localDateKeyFromValue('2026-12-26')).toBe('2026-12-26');
+    expect(localDateKeyFromValue('2026-02-31')).toBeUndefined();
   });
 
   it('converts stored timestamps using the device local timezone', () => {
