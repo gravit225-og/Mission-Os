@@ -730,3 +730,35 @@ test('keeps the app shell and local capture usable after going offline', async (
     await page.context().setOffline(false);
   }
 });
+
+test('switches between weekly, monthly, quarterly and yearly recaps', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Reviews' }).click();
+
+  const periods = page.getByRole('group', { name: 'Recap period' });
+  const weekly = periods.getByRole('button', { name: 'Weekly' });
+  const monthly = periods.getByRole('button', { name: 'Monthly' });
+  const quarterly = periods.getByRole('button', { name: 'Quarterly' });
+  const yearly = periods.getByRole('button', { name: 'Yearly' });
+
+  await expect(weekly).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Completed missions · last 7 days')).toBeVisible();
+
+  await monthly.click();
+  await expect(monthly).toHaveAttribute('aria-pressed', 'true');
+  await expect(weekly).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('Which moments, projects and ideas defined this month?')).toBeVisible();
+  await expect(page.getByText('Completed missions · last 7 days')).toHaveCount(0);
+
+  await quarterly.click();
+  await expect(quarterly).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('What changed across these three months?')).toBeVisible();
+
+  await yearly.click();
+  await expect(yearly).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('What defined this year?')).toBeVisible();
+  await expect(page.getByText('Counts are calculated from records saved in this workspace. Empty periods stay empty.')).toBeVisible();
+});
+
