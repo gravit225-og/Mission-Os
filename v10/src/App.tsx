@@ -166,7 +166,7 @@ export default function App() {
   const importData = async (file?:File) => {
     if(!file) return;
     try {
-      const incoming = extractBackupPayload(JSON.parse(await file.text())) as Partial<State> & Pick<State, 'tasks' | 'pages'>;
+      const incoming = validateStoredWorkspace(extractBackupPayload(JSON.parse(await file.text()))) as Partial<State> & Pick<State, 'tasks' | 'pages'>;
       const normalized: State = {
         ...empty,
         ...incoming,
