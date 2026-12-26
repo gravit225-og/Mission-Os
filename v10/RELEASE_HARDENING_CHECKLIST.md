@@ -25,6 +25,7 @@ These checks establish automated coverage only. They do not replace the manual d
 ## Sprint 0 audit and hardening (26 December 2026)
 
 - Added direct browser coverage for Weekly, Monthly, Quarterly and Yearly recap navigation.
+- Repaired the prerequisite PR #7 Quick Capture E2E flows and added accessible dialog semantics; its latest desktop/mobile browser suite passed 22/22.
 - Aligned the weekly chart with the Monday-to-Sunday calendar week used by recap totals.
 - Converted stored timestamps to device-local calendar dates before recap aggregation; date-only values remain calendar dates.
 - Applied full workspace-record validation before accepting imported backups.
