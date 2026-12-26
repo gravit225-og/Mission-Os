@@ -30,14 +30,14 @@ The active V1 work is focused on a reliable, useful personal workspace rather th
 
 ### Current verification
 
-The latest tested branch commit (`379f372a0ba79694a92c989bed64e8ce4033e33e`, 24 December 2026) passed both CI workflows:
+The latest tested branch commit (`079da961292c5cb0c4fa4dfe5a8b5f0a9a041f1a`, 26 December 2026) passed both CI workflows:
 
-- 58 unit tests passed.
-- 38 desktop/mobile Playwright browser tests passed.
+- 64 unit tests passed across 6 test files.
+- 42 desktop/mobile Playwright browser tests passed.
 - TypeScript checks and production build passed.
-- Dependency audit reported **zero vulnerabilities** after upgrading Vitest and jsdom and retaining the patched Vite version.
+- The enforced dependency audit reported **zero vulnerabilities** (0 info, low, moderate, high or critical).
 
-These results apply to the tested commit. The active pull request remains open and unmerged.
+The tests include recap period navigation, device-local date conversion, malformed Memory-source backup rejection, and preservation of the last known-good workspace when a fallback save also fails. These results apply to the tested commit. The active pull request remains open and unmerged.
 
 ## Product architecture
 
