@@ -125,6 +125,11 @@ describe('Mission OS backup validation', () => {
     expect(() => validateStoredWorkspace(malformed)).toThrow(/Memory source/i);
   });
 
+  it('rejects duplicate Memory source IDs in persisted workspaces', () => {
+    const source = { id: 'source-1', title: 'Research source', sourceType: 'paper', url: 'https://example.org', notes: '', capturedAt: '2026-12-19T10:00:00.000Z', tags: [] };
+    expect(() => validateStoredWorkspace({ tasks: [], pages: [], sources: [source, { ...source, title: 'Duplicate source' }] })).toThrow(/Duplicate Memory source ID/i);
+  });
+
   it('rejects readable but malformed stored database structures', () => {
     const malformed = {
       tasks: [], pages: [], databases: [{
