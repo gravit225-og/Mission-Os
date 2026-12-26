@@ -130,6 +130,19 @@ describe('Mission OS backup validation', () => {
     expect(() => validateStoredWorkspace({ tasks: [], pages: [], sources: [source, { ...source, title: 'Duplicate source' }] })).toThrow(/Duplicate Memory source ID/i);
   });
 
+  it('rejects malformed Memory sources after extracting a backup envelope', () => {
+    const extracted = extractBackupPayload({
+      format: 'mission-os-backup',
+      version: 1,
+      data: {
+        tasks: [],
+        pages: [],
+        sources: [{ id: 'source-bad', title: '', sourceType: 'unknown', url: '', notes: '', capturedAt: 'not-a-date', tags: [] }],
+      },
+    });
+    expect(() => validateStoredWorkspace(extracted)).toThrow(/Invalid stored Memory source/i);
+  });
+
   it('rejects readable but malformed stored database structures', () => {
     const malformed = {
       tasks: [], pages: [], databases: [{
