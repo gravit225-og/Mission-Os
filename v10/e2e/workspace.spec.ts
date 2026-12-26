@@ -8,7 +8,7 @@ async function openNavigation(page: Page) {
 async function waitForWorkspaceReady(page: Page) {
   // The app hydrates IndexedDB asynchronously after a full page load.
   // Wait for the persistence indicator before asserting restored records.
-  await expect(page.getByText('Saved locally')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible({ timeout: 15000 });
 }
 
 async function openJournal(page: Page) {
@@ -20,9 +20,10 @@ test('creates a mission and keeps it after reload', async ({ page }) => {
   await page.goto('/');
   await waitForWorkspaceReady(page);
   await page.getByRole('button', { name: /quick add/i }).click();
-  await expect(page.getByRole('heading', { name: 'New mission' })).toBeVisible();
-  await page.getByLabel('Name').fill('E2E mission persistence check');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Quick capture', exact: true })).toBeVisible();
+  await page.getByLabel('Capture as').selectOption('mission');
+  await page.getByLabel('Mission title').fill('E2E mission persistence check');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E mission persistence check' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => {
     const raw = localStorage.getItem('mission-os-v10-workspace');
@@ -41,26 +42,45 @@ test('captures a journal entry and keeps it after reload', async ({ page }) => {
   await page.goto('/');
   await waitForWorkspaceReady(page);
   await openJournal(page);
-  await page.getByRole('button', { name: 'Capture entry' }).click();
-  await expect(page.getByRole('heading', { name: 'Quick capture' })).toBeVisible();
-  await page.getByLabel('Title').fill('E2E journal persistence check');
-  await page.getByLabel('Your thoughts').fill('A browser test verified journal capture.');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await expect(page.getByRole('dialog', { name: 'Quick capture' })).toBeVisible();
+  await page.getByLabel('Capture as').selectOption('journal');
+  await page.getByLabel('Title (optional)').fill('E2E journal persistence check');
+  await page.getByLabel('Your content').fill('A browser test verified journal capture.');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E journal persistence check' })).toBeVisible();
-  await waitForWorkspaceReady(page);
+
+  // Wait for the primary durable store before reloading. The visible save
+  // indicator can predate this specific write, so it is not a write barrier.
+  await expect.poll(() => page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('mission-os-local', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<boolean>((resolve, reject) => {
+        const request = db.transaction('workspace', 'readonly').objectStore('workspace').get('mission-os-v10-workspace');
+        request.onsuccess = () => resolve(Boolean(request.result?.entries?.some((entry: { title: string }) => entry.title === 'E2E journal persistence check')));
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      db.close();
+    }
+  }), { timeout: 15000 }).toBe(true);
 
   await page.reload();
   await waitForWorkspaceReady(page);
   await openJournal(page);
-  await expect(page.getByRole('heading', { name: 'E2E journal persistence check' })).toBeVisible();
+  await expect(page.getByText('E2E journal persistence check', { exact: true })).toBeVisible({ timeout: 15000 });
 });
-
 test('search finds a mission and workspace export contains it', async ({ page }) => {
   await page.goto('/');
   await waitForWorkspaceReady(page);
   await page.getByRole('button', { name: /quick add/i }).click();
-  await page.getByLabel('Name').fill('E2E searchable export mission');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByLabel('Capture as').selectOption('mission');
+  await page.getByLabel('Mission title').fill('E2E searchable export mission');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E searchable export mission' })).toBeVisible();
   await waitForWorkspaceReady(page);
 
@@ -110,8 +130,9 @@ test('rejects a malformed backup without replacing the current workspace', async
   await page.goto('/');
   await waitForWorkspaceReady(page);
   await page.getByRole('button', { name: /quick add/i }).click();
-  await page.getByLabel('Name').fill('Keep this mission after rejected restore');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByLabel('Capture as').selectOption('mission');
+  await page.getByLabel('Mission title').fill('Keep this mission after rejected restore');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Keep this mission after rejected restore' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => {
     const raw = localStorage.getItem('mission-os-v10-workspace');
@@ -259,7 +280,7 @@ test('reopens the app shell after the network is disconnected', async ({ page, c
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('complementary').getByRole('button', { name: 'Mission Control', exact: true })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText('Saved locally')).toBeVisible();
+  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible();
 });
 
 test('exports from one clean browser profile and restores into another', async ({ browser, page }) => {
@@ -267,8 +288,9 @@ test('exports from one clean browser profile and restores into another', async (
   await page.goto('/');
   await waitForWorkspaceReady(page);
   await page.getByRole('button', { name: /quick add/i }).click();
-  await page.getByLabel('Name').fill('Cross-profile transfer mission');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByLabel('Capture as').selectOption('mission');
+  await page.getByLabel('Mission title').fill('Cross-profile transfer mission');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Cross-profile transfer mission' })).toBeVisible();
   await waitForWorkspaceReady(page);
   await openNavigation(page);
@@ -351,4 +373,40 @@ test('restores a JSON backup and persists the restored workspace', async ({ page
   await openNavigation(page);
   await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
   await expect(page.locator('.mission-list-main').getByText('E2E restored backup mission', { exact: true })).toBeVisible();
+});
+
+test('quick capture stores ideas with tags and knowledge pages with initial content', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Capture as').selectOption('idea');
+  await page.getByLabel('Title (optional)').fill('E2E connected capture idea');
+  await page.getByLabel('Your content').fill('A thought captured from the universal inbox.');
+  await page.getByLabel('Tags (comma separated)').fill('space, research, space');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+  await waitForWorkspaceReady(page);
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('mission-os-v10-workspace');
+    const entries = raw ? JSON.parse(raw).entries || [] : [];
+    return entries.some((entry: { title: string; type: string; tags: string[] }) =>
+      entry.title === 'E2E connected capture idea' && entry.type === 'Idea' && entry.tags.includes('research') && entry.tags.length === 2);
+  })).toBe(true);
+  const search = page.getByPlaceholder('Search everything...');
+  await search.fill('research');
+  await expect(page.getByRole('button', { name: /E2E connected capture idea/ })).toBeVisible();
+  await search.fill('');
+
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Capture as').selectOption('page');
+  await page.getByLabel('Page title').fill('E2E captured knowledge page');
+  await page.getByLabel('Your content').fill('Initial content should be saved in the first block.');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+  await waitForWorkspaceReady(page);
+  await expect(page.locator('.page-title-input')).toHaveValue('E2E captured knowledge page');
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem('mission-os-v10-workspace');
+    const pages = raw ? JSON.parse(raw).pages || [] : [];
+    return pages.some((page: { title: string; content: string; blocks: { text: string }[] }) =>
+      page.title === 'E2E captured knowledge page' && page.content.includes('Initial content') && page.blocks[0]?.text.includes('Initial content'));
+  })).toBe(true);
 });

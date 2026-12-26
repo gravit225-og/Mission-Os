@@ -1,3 +1,5 @@
+import QuickCaptureModal from './components/QuickCaptureModal';
+import type { CaptureCommand } from './domain/capture';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue, type PersistenceMode } from './lib/storage';
 import { extractBackupPayload, validateStoredWorkspace, CURRENT_WORKSPACE_SCHEMA_VERSION } from './lib/backup';
@@ -62,6 +64,7 @@ export default function App() {
   const [toast,setToast] = useState('');
   const [recoveryNotice,setRecoveryNotice] = useState<string|null>(null);
   const [showCompleted,setShowCompleted] = useState(false);
+  const [captureOpen,setCaptureOpen] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(()=>{let cancelled=false;loadWorkspace<State>(KEY,load,validateStoredWorkspace).then(result=>{if(cancelled)return;setData(result.value);setStorageMode(result.mode);setStorageReady(true);if(result.recoveredFromIndexedDbError)setRecoveryNotice(current=>current?current+' The primary browser database could not be read, so the local backup was loaded.':'The primary browser database could not be read, so Mission OS loaded the local backup instead. Export a backup and check your storage before continuing.');});return()=>{cancelled=true;};},[]);
@@ -89,15 +92,21 @@ export default function App() {
     update(d=>({...d,projects:[{id:uid(),name:name.trim(),description,status:'Active',color:['#d99b87','#83a89a','#8e9cc7','#c5a36d'][d.projects.length%4],created:today()},...d.projects]}));
     setModal(null); setToast('Project created');
   };
-  const addEntry = (title:string,content:string,type:string) => {
+  const addEntry = (title:string,content:string,type:string,tags:string[] = []) => {
     if(!title.trim()&&!content.trim()) return;
-    update(d=>({...d,entries:[{id:uid(),title:title.trim()||'Untitled entry',content,type,date:new Date().toISOString(),tags:[]},...d.entries]}));
+    update(d=>({...d,entries:[{id:uid(),title:title.trim()||'Untitled entry',content,type,date:new Date().toISOString(),tags},...d.entries]}));
     setModal(null); setToast('Captured in your journal');
   };
-  const addPage = (title:string) => {
+  const addPage = (title:string,content:string = '') => {
     if(!title.trim()) return;
-    const p:Page={id:uid(),title:title.trim(),content:'',updated:new Date().toISOString(),favorite:false,blocks:[{id:uid(),type:'paragraph',text:''}],parentId:null,linkedPageIds:[]};
+    const p:Page={id:uid(),title:title.trim(),content,updated:new Date().toISOString(),favorite:false,blocks:[{id:uid(),type:'paragraph',text:content}],parentId:null,linkedPageIds:[]};
     update(d=>({...d,pages:[p,...d.pages]})); setSelectedPage(p.id); setActive('Knowledge'); setModal(null); setToast('Page created');
+  };
+  const handleCapture = (command:CaptureCommand) => {
+    if(command.kind==='mission') addTask(command.title,command.priority,command.due,command.notes,command.projectId);
+    else if(command.kind==='entry') addEntry(command.title,command.content,command.entryType,command.tags);
+    else addPage(command.title,command.content);
+    setCaptureOpen(false);
   };
   const addHabit = (name:string,frequency:string) => {
     if(!name.trim()) return;
@@ -169,7 +178,7 @@ export default function App() {
     return [
       ...data.tasks.filter(x=>x.title.toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Mission',action:()=>setActive('Missions')})),
       ...data.projects.filter(x=>x.name.toLowerCase().includes(q)).map(x=>({id:x.id,title:x.name,type:'Project',action:()=>setActive('Projects')})),
-      ...data.entries.filter(x=>(x.title+' '+x.content).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Journal',action:()=>setActive('Journal')})),
+      ...data.entries.filter(x=>(x.title+' '+x.content+' '+(x.tags||[]).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Journal',action:()=>setActive('Journal')})),
       ...data.pages.filter(x=>(x.title+' '+x.content+' '+(x.blocks||[]).map(b=>b.text).join(' ')).toLowerCase().includes(q)).map(x=>({id:x.id,title:x.title,type:'Page',action:()=>{setActive('Knowledge');setSelectedPage(x.id);}})),
       ...data.databases.flatMap(db=>db.records.filter(r=>db.properties.some(p=>String(r.values[p.id]??'').toLowerCase().includes(q))).map(r=>({id:r.id,title:String(r.values[db.properties[0]?.id]??'Untitled record')+' · '+db.name,type:'Database record',action:()=>setActive('Databases')}))),
     ].slice(0,12);
@@ -205,8 +214,9 @@ export default function App() {
         {active==='Settings'&&<SettingsPage data={data} storageMode={storageMode} recoveryNotice={recoveryNotice} onDismissRecovery={()=>setRecoveryNotice(null)} onExport={exportData} onImport={()=>importRef.current?.click()} onReplace={value=>{if(value&&typeof value==='object')setData({...empty,...value as Partial<State>});}} onReset={()=>{if(confirm('Delete all Mission OS data stored in this browser? This cannot be undone.')){setData(empty);setToast('Workspace cleared');}}}/> }
       </div>
     </main>
-    <button className="quick-add" onClick={()=>openAdd('task')}><Plus size={19}/><span>Quick add</span></button>
+    <button className="quick-add" onClick={()=>setCaptureOpen(true)}><Plus size={19}/><span>Quick add</span></button>
     <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={e=>importData(e.target.files?.[0])}/>
+    {captureOpen&&<QuickCaptureModal projects={data.projects} onClose={()=>setCaptureOpen(false)} onCapture={handleCapture}/>}
     {modal&&<Modal kind={modal} projects={data.projects} onClose={()=>setModal(null)} onTask={addTask} onProject={addProject} onEntry={addEntry} onPage={addPage} onHabit={addHabit} onTracker={addTracker} onGoal={addGoal}/>}
     {toast&&<div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
