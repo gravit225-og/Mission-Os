@@ -30,9 +30,9 @@ The active V1 work is focused on a reliable, useful personal workspace rather th
 
 ### Current verification
 
-The latest dependency-upgrade commit has passed both CI workflows:
+The latest tested branch commit (`379f372a0ba79694a92c989bed64e8ce4033e33e`, 24 December 2026) passed both CI workflows:
 
-- 55 unit tests passed.
+- 58 unit tests passed.
 - 38 desktop/mobile Playwright browser tests passed.
 - TypeScript checks and production build passed.
 - Dependency audit reported **zero vulnerabilities** after upgrading Vitest and jsdom and retaining the patched Vite version.
