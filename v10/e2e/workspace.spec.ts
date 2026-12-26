@@ -744,13 +744,13 @@ test('switches between weekly, monthly, quarterly and yearly recaps', async ({ p
   const yearly = periods.getByRole('button', { name: 'Yearly' });
 
   await expect(weekly).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Completed missions · last 7 days')).toBeVisible();
+  await expect(page.getByText('Completed missions · this week (Monday to Sunday)')).toBeVisible();
 
   await monthly.click();
   await expect(monthly).toHaveAttribute('aria-pressed', 'true');
   await expect(weekly).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('Which moments, projects and ideas defined this month?')).toBeVisible();
-  await expect(page.getByText('Completed missions · last 7 days')).toHaveCount(0);
+  await expect(page.getByText('Completed missions · this week (Monday to Sunday)')).toHaveCount(0);
 
   await quarterly.click();
   await expect(quarterly).toHaveAttribute('aria-pressed', 'true');
