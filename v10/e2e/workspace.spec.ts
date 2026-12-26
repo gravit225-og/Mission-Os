@@ -393,7 +393,7 @@ test('quick capture stores ideas with tags and knowledge pages with initial cont
   })).toBe(true);
   const search = page.getByPlaceholder('Search everything...');
   await search.fill('research');
-  await expect(page.getByRole('option', { name: /E2E connected capture idea/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /E2E connected capture idea/ })).toBeVisible();
   await search.fill('');
 
   await page.getByRole('button', { name: /quick add/i }).click();
