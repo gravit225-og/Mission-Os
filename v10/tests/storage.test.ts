@@ -155,6 +155,28 @@ describe('Mission OS local workspace storage', () => {
     expect(await readIndexedDb('workspace')).toEqual(original);
   });
 
+  it('preserves the last known good IndexedDB snapshot if both new writes fail', async () => {
+    const original = { tasks: [{ id: 'last-known-good' }], pages: [] };
+    await saveWorkspace('workspace', original);
+
+    const putSpy = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new Error('Simulated IndexedDB write failure');
+    });
+    const storageSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('Simulated localStorage quota failure');
+    });
+
+    try {
+      await expect(saveWorkspace('workspace', { tasks: [{ id: 'unsaved' }], pages: [] }))
+        .rejects.toThrow(/Could not save this workspace/i);
+    } finally {
+      putSpy.mockRestore();
+      storageSpy.mockRestore();
+    }
+
+    expect(await readIndexedDb('workspace')).toEqual(original);
+  });
+
   it('preserves the first corrupt legacy snapshot without overwriting it', () => {
     const corrupt = '{broken json';
     expect(preserveCorruptLegacyValue('workspace', corrupt)).toBe(true);
