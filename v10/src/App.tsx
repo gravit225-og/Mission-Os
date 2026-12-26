@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { loadWorkspace, saveWorkspace, type PersistenceMode } from './lib/storage';
-import { extractBackupPayload } from './lib/backup';
-import { calculateRollup } from './lib/database';
+import { loadWorkspace, saveWorkspace, preserveCorruptLegacyValue, type PersistenceMode } from './lib/storage';
+import { extractBackupPayload, CURRENT_WORKSPACE_SCHEMA_VERSION } from './lib/backup';
+import { calculateRollup, validateDatabaseGraph, type IntegrityDatabase } from './lib/database';
 import CloudSettings from './components/CloudSettings';
 import {
   Activity, Archive, ArrowDownUp, ArrowRight, Bell, BookOpen, CalendarDays,
@@ -35,8 +35,18 @@ const today = () => new Date().toISOString().slice(0,10);
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
 const empty:State = { tasks:[], projects:[], goals:[], entries:[], pages:[], habits:[], trackers:[], databases:[], xp:0 };
 function load():State {
-  try { const raw = localStorage.getItem(KEY); if (!raw) return empty; const parsed = JSON.parse(raw); const pages=(parsed.pages||[]).map((p:Page)=>({...p,blocks:p.blocks?.length?p.blocks:[{id:uid(),type:'paragraph' as BlockType,text:p.content||''}],parentId:p.parentId||null,linkedPageIds:p.linkedPageIds||[]})); const databases=(parsed.databases||[]).map((d:Database)=>({...d,savedViews:d.savedViews||[],properties:(d.properties||[]).map(p=>({...p,options:p.options||[]}))})); return {...empty,...parsed,pages,databases}; }
-  catch { return empty; }
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    const pages=(parsed.pages||[]).map((p:Page)=>({...p,blocks:p.blocks?.length?p.blocks:[{id:uid(),type:'paragraph' as BlockType,text:p.content||''}],parentId:p.parentId||null,linkedPageIds:p.linkedPageIds||[]}));
+    const databases=(parsed.databases||[]).map((d:Database)=>({...d,savedViews:d.savedViews||[],properties:(d.properties||[]).map(p=>({...p,options:p.options||[]}))}));
+    return {...empty,...parsed,pages,databases};
+  } catch {
+    if (raw) preserveCorruptLegacyValue(KEY, raw);
+    return empty;
+  }
 }
 const nav = [
   {label:'Mission Control',icon:LayoutDashboard,group:'COMMAND'},
@@ -66,10 +76,12 @@ export default function App() {
   const [modal,setModal] = useState<'task'|'project'|'entry'|'page'|'habit'|'tracker'|'goal'|null>(null);
   const [selectedPage,setSelectedPage] = useState<string|null>(null);
   const [toast,setToast] = useState('');
+  const [recoveryNotice,setRecoveryNotice] = useState<string|null>(null);
   const [showCompleted,setShowCompleted] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
 
-  useEffect(()=>{let cancelled=false;loadWorkspace<State>(KEY,load).then(result=>{if(cancelled)return;setData(result.value);setStorageMode(result.mode);setStorageReady(true);});return()=>{cancelled=true;};},[]);
+  useEffect(()=>{let cancelled=false;loadWorkspace<State>(KEY,load).then(result=>{if(cancelled)return;setData(result.value);setStorageMode(result.mode);setStorageReady(true);if(result.recoveredFromIndexedDbError)setRecoveryNotice(current=>current?current+' The primary browser database could not be read, so the local backup was loaded.':'The primary browser database could not be read, so Mission OS loaded the local backup instead. Export a backup and check your storage before continuing.');});return()=>{cancelled=true;};},[]);
+  useEffect(()=>{try{if(localStorage.getItem(KEY+'-corrupt-recovery'))setRecoveryNotice(current=>current?current+' An unreadable local snapshot was also preserved.':'An unreadable local snapshot was preserved separately and was not loaded. Export your current workspace backup before making storage changes.');}catch{}},[]);
   useEffect(()=>{if(!storageReady)return;let cancelled=false;setPersistenceStatus('saving');saveWorkspace(KEY,data).then(mode=>{if(cancelled)return;setStorageMode(mode);setPersistenceStatus('saved');}).catch(()=>{if(cancelled)return;setPersistenceStatus('error');setToast('Storage is full. Export a backup before continuing.');});return()=>{cancelled=true;};},[data,storageReady]);
   useEffect(()=>{ if(!toast) return; const t=window.setTimeout(()=>setToast(''),2600); return ()=>window.clearTimeout(t); },[toast]);
 
@@ -125,7 +137,7 @@ export default function App() {
   const toggleHabit = (id:string) => update(d=>({...d,habits:d.habits.map(h=>h.id===id?{...h,doneDates:h.doneDates.includes(today())?h.doneDates.filter(x=>x!==today()):[...h.doneDates,today()]}:h)}));
   const deleteTask = (id:string) => update(d=>({...d,tasks:d.tasks.filter(t=>t.id!==id)}));
   const exportData = () => {
-    const blob=new Blob([JSON.stringify({format:'mission-os-backup',version:1,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify({format:'mission-os-backup',version:1,schemaVersion:CURRENT_WORKSPACE_SCHEMA_VERSION,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='mission-os-backup.json'; a.click(); URL.revokeObjectURL(url); setToast('Backup exported');
   };
   const importData = async (file?:File) => {
@@ -155,11 +167,16 @@ export default function App() {
         })),
         xp: typeof incoming.xp === 'number' && Number.isFinite(incoming.xp) ? incoming.xp : 0,
       };
+      const databaseIssues = validateDatabaseGraph(normalized.databases as unknown as IntegrityDatabase[]);
+      if (databaseIssues.length) {
+        throw new Error('Backup database relationships are invalid: ' + databaseIssues.slice(0, 3).map(issue => issue.message).join(' '));
+      }
       if (!confirm('Replace your current workspace with this backup? Export your current data first if you need it.')) return;
       setData(normalized);
       setToast('Backup restored');
-    } catch {
-      setToast('That backup file is invalid or unsupported. Your current workspace was not changed.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The backup could not be restored.';
+      setToast(message + ' Your current workspace was not changed.');
     }
     if(importRef.current) importRef.current.value='';
   };
@@ -201,7 +218,7 @@ export default function App() {
         {active==='Trackers'&&<Trackers data={data} onAddHabit={()=>openAdd('habit')} onAddTracker={()=>openAdd('tracker')} onHabit={toggleHabit} onRecord={(id,value)=>update(d=>({...d,trackers:d.trackers.map(t=>t.id===id?{...t,entries:[...t.entries,{date:today(),value}]}:t)}))}/>}
         {active==='Reviews'&&<Reviews data={data} completion={completion}/>}
         {active==='Databases'&&<Databases data={data} onCreate={db=>update(d=>({...d,databases:[db,...d.databases]}))} onUpdate={db=>update(d=>({...d,databases:d.databases.map(x=>x.id===db.id?db:x)}))} onDelete={id=>update(d=>({...d,databases:d.databases.filter(x=>x.id!==id)}))}/>}
-        {active==='Settings'&&<SettingsPage data={data} storageMode={storageMode} onExport={exportData} onImport={()=>importRef.current?.click()} onReplace={value=>{if(value&&typeof value==='object')setData({...empty,...value as Partial<State>});}} onReset={()=>{if(confirm('Delete all Mission OS data stored in this browser? This cannot be undone.')){setData(empty);setToast('Workspace cleared');}}}/>}
+        {active==='Settings'&&<SettingsPage data={data} storageMode={storageMode} recoveryNotice={recoveryNotice} onDismissRecovery={()=>setRecoveryNotice(null)} onExport={exportData} onImport={()=>importRef.current?.click()} onReplace={value=>{if(value&&typeof value==='object')setData({...empty,...value as Partial<State>});}} onReset={()=>{if(confirm('Delete all Mission OS data stored in this browser? This cannot be undone.')){setData(empty);setToast('Workspace cleared');}}}/> }
       </div>
     </main>
     <button className="quick-add" onClick={()=>openAdd('task')}><Plus size={19}/><span>Quick add</span></button>
@@ -354,8 +371,8 @@ function DatabaseWorkspace({database,databases,onUpdate,onDelete}:{database:Data
  {showProperty&&<form className="db-property-form" onSubmit={e=>{e.preventDefault();addProperty();}}><input value={propertyName} onChange={e=>setPropertyName(e.target.value)} placeholder="Property name" required/><select value={propertyType} onChange={e=>setPropertyType(e.target.value as DbPropertyType)}><option value="text">Text</option><option value="number">Number</option><option value="date">Date</option><option value="select">Select</option><option value="checkbox">Checkbox</option><option value="relation">Relation</option><option value="rollup">Rollup</option></select>{propertyType==='select'&&<input value={propertyOptions} onChange={e=>setPropertyOptions(e.target.value)} placeholder="Options separated by commas"/>}{(propertyType==='relation'||propertyType==='rollup')&&<select value={relationDatabaseId} onChange={e=>{setRelationDatabaseId(e.target.value);setRelationPropertyId('');}}><option value="">Choose related database</option>{databases.filter(d=>d.id!==database.id).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>}{propertyType==='rollup'&&<><select value={relationPropertyId} onChange={e=>setRelationPropertyId(e.target.value)}><option value="">Choose relation property</option>{database.properties.filter(p=>p.type==='relation'&&p.relationDatabaseId===relationDatabaseId).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><select value={aggregate} onChange={e=>setAggregate(e.target.value as 'count'|'sum'|'average')}><option value="count">Count related</option><option value="sum">Sum related values</option><option value="average">Average related values</option></select>{aggregate!=='count'&&<select value={rollupTargetPropertyId} onChange={e=>setRollupTargetPropertyId(e.target.value)}><option value="">Choose numeric property</option>{(databases.find(d=>d.id===relationDatabaseId)?.properties||[]).filter(p=>p.type==='number').map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}</>}<button className="primary-btn" type="submit"><Plus size={14}/>Add property</button></form>}
  </section>;
 }
-function SettingsPage({data,storageMode,onExport,onImport,onReplace,onReset}:{data:State;storageMode:PersistenceMode;onExport:()=>void;onImport:()=>void;onReplace:(value:unknown)=>void;onReset:()=>void}) {
- return <><PageHeader eyebrow="CONTROL & OWNERSHIP" title="Settings & data" description="Your workspace, your records. Understand where data lives and keep a portable backup."/><div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Download size={19}/></div><h3>Export workspace</h3><p>Download all current Mission OS records as a JSON backup.</p><button className="secondary-btn" onClick={onExport}><Download size={15}/>Export JSON</button></div><div className="panel settings-card"><div className="settings-icon"><Upload size={19}/></div><h3>Restore workspace</h3><p>Restore a compatible backup. This replaces the data currently stored in this browser.</p><button className="secondary-btn" onClick={onImport}><Upload size={15}/>Choose backup</button></div><div className="panel settings-card"><div className="settings-icon"><Activity size={19}/></div><h3>Local-first storage</h3><p>Primary storage: {storageMode==='indexeddb'?'IndexedDB':'localStorage fallback'}.</p><div className="storage-counts"><span>{data.tasks.length} missions</span><span>{data.projects.length} projects</span><span>{data.entries.length} journal entries</span><span>{data.pages.length} pages</span></div></div><div className="panel settings-card warning-card"><div className="settings-icon"><Trash2 size={19}/></div><h3>Clear local workspace</h3><p>Permanently remove all Mission OS data from this browser.</p><button className="danger-btn" onClick={onReset}><Trash2 size={15}/>Delete local data</button></div></div><CloudSettings data={data} onReplace={onReplace}/><div className="notice"><CircleHelp size={17}/><div><b>Prototype data notice</b><p>This V10 foundation stores workspace data locally in IndexedDB, with a best-effort localStorage recovery mirror and fallback. Cloud transfer is manual and requires a separately configured Supabase project. Browser-local storage and this prototype are not a secure vault. Do not store sensitive information here.</p></div></div></>;
+function SettingsPage({data,storageMode,recoveryNotice,onDismissRecovery,onExport,onImport,onReplace,onReset}:{data:State;storageMode:PersistenceMode;recoveryNotice:string|null;onDismissRecovery:()=>void;onExport:()=>void;onImport:()=>void;onReplace:(value:unknown)=>void;onReset:()=>void}) {
+ return <><PageHeader eyebrow="CONTROL & OWNERSHIP" title="Settings & data" description="Your workspace, your records. Understand where data lives and keep a portable backup."/>{recoveryNotice&&<section className="panel recovery-panel" role="alert"><div className="recovery-heading"><div className="recovery-icon"><Activity size={18}/></div><div><h3>Storage recovery needs your attention</h3><p>{recoveryNotice}</p></div></div><div className="recovery-actions"><button className="primary-btn" onClick={onExport}><Download size={15}/>Export backup now</button><button className="secondary-btn" onClick={onDismissRecovery}>Dismiss for now</button></div></section>}<div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Download size={19}/></div><h3>Export workspace</h3><p>Download all current Mission OS records as a JSON backup.</p><button className="secondary-btn" onClick={onExport}><Download size={15}/>Export JSON</button></div><div className="panel settings-card"><div className="settings-icon"><Upload size={19}/></div><h3>Restore workspace</h3><p>Restore a compatible backup. This replaces the data currently stored in this browser.</p><button className="secondary-btn" onClick={onImport}><Upload size={15}/>Choose backup</button></div><div className="panel settings-card"><div className="settings-icon"><Activity size={19}/></div><h3>Local-first storage</h3><p>Primary storage: {storageMode==='indexeddb'?'IndexedDB':'localStorage fallback'}.</p><div className="storage-counts"><span>{data.tasks.length} missions</span><span>{data.projects.length} projects</span><span>{data.entries.length} journal entries</span><span>{data.pages.length} pages</span></div></div><div className="panel settings-card warning-card"><div className="settings-icon"><Trash2 size={19}/></div><h3>Clear local workspace</h3><p>Permanently remove all Mission OS data from this browser.</p><button className="danger-btn" onClick={onReset}><Trash2 size={15}/>Delete local data</button></div></div><CloudSettings data={data} onReplace={onReplace}/><div className="notice"><CircleHelp size={17}/><div><b>Prototype data notice</b><p>This V10 foundation stores workspace data locally in IndexedDB, with a best-effort localStorage recovery mirror and fallback. Cloud transfer is manual and requires a separately configured Supabase project. Browser-local storage and this prototype are not a secure vault. Do not store sensitive information here.</p></div></div></>;
 }
 function Modal({kind,projects,onClose,onTask,onProject,onEntry,onPage,onHabit,onTracker,onGoal}:{kind:string;projects:Project[];onClose:()=>void;onTask:(t:string,p:Priority,d:string,n:string,projectId:string)=>void;onProject:(n:string,d:string)=>void;onEntry:(t:string,c:string,type:string)=>void;onPage:(t:string)=>void;onHabit:(n:string,f:string)=>void;onTracker:(n:string,u:string,t:number)=>void;onGoal:(t:string,d:string,date:string)=>void}) {
  const [title,setTitle]=useState('');const [description,setDescription]=useState('');const [priority,setPriority]=useState<Priority>('Medium');const [due,setDue]=useState('');const [projectId,setProjectId]=useState('');const [type,setType]=useState('Note');const [frequency,setFrequency]=useState('Daily');const [unit,setUnit]=useState('sessions');const [target,setTarget]=useState('1');const [targetDate,setTargetDate]=useState('');
