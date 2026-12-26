@@ -762,3 +762,37 @@ test('switches between weekly, monthly, quarterly and yearly recaps', async ({ p
   await expect(page.getByText('Counts are calculated from records saved in this workspace. Empty periods stay empty.')).toBeVisible();
 });
 
+test('rejects an invalid Memory source backup without replacing the workspace', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await page.getByRole('button', { name: /quick add/i }).click();
+  await page.getByLabel('Capture as').selectOption('mission');
+  await page.getByLabel('Mission title').fill('Keep workspace after invalid source restore');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Keep workspace after invalid source restore' })).toBeVisible();
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Settings & data' }).click();
+  const invalidBackup = {
+    format: 'mission-os-backup',
+    version: 1,
+    schemaVersion: 1,
+    data: {
+      tasks: [],
+      pages: [],
+      sources: [{ id: 'invalid-source', title: '', sourceType: 'unknown', url: 'javascript:alert(1)', notes: '', capturedAt: 'not-a-date', tags: [] }],
+    },
+  };
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'invalid-memory-source-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(invalidBackup)),
+  });
+  await expect(page.locator('.toast')).toContainText('Invalid stored Memory source at position 0');
+  await expect(page.locator('.toast')).toContainText('Your current workspace was not changed.');
+
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Missions' }).click();
+  await expect(page.locator('.mission-list-main').getByText('Keep workspace after invalid source restore', { exact: true })).toBeVisible();
+});
+
