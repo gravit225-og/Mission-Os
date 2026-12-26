@@ -7,9 +7,20 @@ This checklist is a release gate, not a claim that every item has passed.
 - [x] TypeScript project build (tsc -b)
 - [x] Vite production bundle build
 - [x] GitHub Actions workflow on the V10 feature branch
-- [ ] Automated unit/component test suite
-- [ ] Browser end-to-end test suite
-- [ ] Dependency vulnerability review
+- [x] Automated unit/component test suite (58 tests passed)
+- [x] Browser end-to-end test suite (38 desktop/mobile tests passed)
+- [x] Dependency vulnerability review (npm audit: 0 vulnerabilities on the tested commit)
+
+## CI evidence (24 December 2026)
+
+- Tested branch commit: `379f372a0ba79694a92c989bed64e8ce4033e33e`.
+- Unit suite: 58 passed across 6 test files.
+- Playwright: 38 passed across desktop and mobile browser projects.
+- TypeScript project build and Vite production build: passed.
+- Dependency installation audit: 0 vulnerabilities (0 info, low, moderate, high or critical).
+- Both GitHub Actions workflows completed successfully for this commit.
+
+These checks establish automated coverage only. They do not replace the manual device, cloud-security or deployed-build acceptance tests below.
 
 ## Manual browser acceptance tests
 
