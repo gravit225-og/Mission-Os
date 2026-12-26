@@ -1,0 +1,21 @@
+[build]
+  base = "v10"
+  command = "npm run build"
+  publish = "dist"
+
+# Keep the app shell and service worker fresh while allowing hashed assets to cache.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# Mission OS is a single-page application.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

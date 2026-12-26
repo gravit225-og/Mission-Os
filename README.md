@@ -1,92 +1,104 @@
 # Mission OS
 
-**Personal Life & Productivity Data System**
+**A mobile-first personal workspace and life-management system.**
 
-Mission OS is a private, mobile-first personal data system for capturing life, organizing work, tracking meaningful activity, preserving personal history, and reviewing progress.
+Mission OS brings personal knowledge, projects, goals, tasks, journaling, tracking, and life history into one connected workspace. Its core is designed to work without an AI service.
 
-## Core architecture
+> Capture first. Organize later. Keep your data portable. Make progress without turning life into a scoreboard.
 
-- **Mission OS:** the system of record. It captures, stores, organizes, tracks, and displays personal data.
-- **ChatGPT:** the optional external intelligence layer for analysis, reasoning, research, and recommendations.
-- **API / MCP:** a secure, permission-controlled bridge between ChatGPT and Mission OS.
+## Current build
 
-Mission OS itself contains **no built-in AI chatbot, AI coach, AI-generated reflections, or AI interpretation engine**. Core features must work without ChatGPT.
+**V10 development | V1 target: 31 December 2026**
 
-## Locked product decisions
+The active V1 work is focused on a reliable, useful personal workspace rather than shipping every long-term idea at once.
 
-- Mobile-first installable PWA.
-- One unified chronological journal timeline with categories, tags, filters, and links.
-- Flexible user-created trackers and measurement types.
-- Private account with secure cloud storage.
-- Complete product specification before implementation.
-- Personal single-owner use initially, with user-scoped data security.
+### Implemented
 
-## Product modules
+- **Today / Dashboard:** overview of the workspace and entry points into active work.
+- **Missions and tasks:** create, organize, complete and reopen work items.
+- **Projects and goals:** connect missions to projects, track goal milestones and inspect dedicated record workspaces.
+- **Journal and quick capture:** capture journal notes, ideas, learning, life events, missions, knowledge pages and source material through one flow.
+- **Knowledge workspace:** pages, structured content blocks, hierarchy and page links.
+- **Memory library:** save conversations, articles, videos, papers, files and other references with notes, tags and source links.
+- **Life timeline:** chronological view of journal entries, life events, completed missions, habit check-ins, completed milestones and captured sources, with search and filters.
+- **Connections:** explicit relationships between missions, projects, goals, journal notes, knowledge pages and saved sources.
+- **Custom databases:** user-defined properties, table and board views, relations, rollups and CSV import/export.
+- **Search:** global record search, keyboard navigation and direct opening of matching records.
+- **Data portability:** JSON workspace export/import, validation and legacy-format compatibility.
+- **Local-first storage:** IndexedDB primary storage with a local recovery mirror, validation and recovery guidance.
+- **Offline foundation:** installable PWA shell and tested offline capture workflow.
 
-1. **Today / Mission Control:** daily briefing, main mission, level/XP progress, habits due today, quick actions, recent milestones, and easy-start flow.
-2. **Journal:** free-form entries, ideas, events, learning, decisions, reflections, and a searchable timeline.
-3. **Habits:** flexible schedules and non-punitive tracking.
-4. **Tasks & Focus:** next actions, daily top three, starter sessions, focus history.
-5. **Goals & Projects:** milestones, linked tasks, and project history.
-6. **Flexible Trackers:** user-defined numeric, duration, boolean, rating, and text measurements.
-7. **Reflections:** optional daily, weekly, monthly, and quarterly reviews.
-8. **Analytics:** transparent deterministic charts and historical summaries.
+### Current verification
 
-## Product principles
+The latest tested branch commit (`079da961292c5cb0c4fa4dfe5a8b5f0a9a041f1a`, 26 December 2026) passed both CI workflows:
 
-- Capture first, organize later.
-- Make starting meaningful work easy.
-- Reward initiation and progress, never button tapping.
+- 64 unit tests passed across 6 test files.
+- 42 desktop/mobile Playwright browser tests passed.
+- TypeScript checks and production build passed.
+- The enforced dependency audit reported **zero vulnerabilities** (0 info, low, moderate, high or critical).
+
+The tests include recap period navigation, device-local date conversion, malformed Memory-source backup rejection, and preservation of the last known-good workspace when a fallback save also fails. These results apply to the tested commit. The active pull request remains open and unmerged.
+
+## Product architecture
+
+Mission OS is the **system of record**. The app stores and presents user-authored records; external AI is optional and must never silently rewrite personal history.
+
+- **Life OS:** journal, events, timeline, habits and personal history.
+- **Execution OS:** missions, projects, goals and milestones.
+- **Knowledge OS:** pages, research, concepts, ideas and decisions.
+- **Memory OS:** captured conversations and source materials with provenance.
+- **Workspace engine:** custom databases, properties, views and cross-record relations.
+
+The long-term product specification describes the intended destination. The current V1 implementation is deliberately narrower and local-first. Cloud sync, autonomous agents, automatic ingestion of every conversation, native Android packaging and social feeds are not V1 promises.
+
+## Data and privacy principles
+
+- Local-first capture; core workflows do not require an AI provider.
+- User-controlled JSON backup and restore.
+- Stable record IDs and explicit cross-pillar links.
+- Source records retain their provenance and original reference.
+- Validation before importing or accepting persisted workspace data.
+- Recovery paths should preserve damaged data rather than silently overwrite it.
 - No punishment for missed days or rest.
-- Data before interpretation.
-- Privacy, portability, and user control.
-- No dependence on AI for core app functionality.
+- No AI-generated interpretation is presented as a user-authored fact.
 
-## Master product specification
+Do not treat the current browser storage as a substitute for an independent backup. Export a workspace backup periodically and keep it somewhere safe.
 
-The product direction has expanded from a productivity tracker into an all-in-one personal workspace and life-management system. The v2 master spec supersedes the narrower v1 product outline while preserving its useful requirements.
+## Run locally
 
-- [Master Specification v2](docs/MASTER_SPEC_V2.md)
-- [Workspace Data Model](docs/WORKSPACE_DATA_MODEL.md)
-- [Research & Product Benchmarks](docs/RESEARCH_BENCHMARKS.md)
-- [Architecture Decisions](docs/ARCHITECTURE_DECISIONS.md)
+Requirements: Node.js 20 or newer and npm.
+
+```bash
+cd v10
+npm install
+npm run dev
+```
+
+Other useful commands:
+
+```bash
+npm test
+npm run build
+npm run test:e2e
+```
+
+The app is a Vite + React + TypeScript PWA. Supabase support exists as an optional integration; local workspace functionality should remain usable without configuring it.
 
 ## Documentation
 
-- [Product Requirements Document](docs/PRODUCT_REQUIREMENTS.md)
-- [Data Model](docs/DATA_MODEL.md)
-- [Implementation Blueprint](docs/IMPLEMENTATION_PLAN.md)
-- [API & MCP Integration Specification](docs/API_MCP_SPEC.md)
+- [Master Specification v2](docs/MASTER_SPEC_V2.md)
+- [Workspace Data Model](docs/WORKSPACE_DATA_MODEL.md)
+- [Architecture Decisions](docs/ARCHITECTURE_DECISIONS.md)
+- [Research & Product Benchmarks](docs/RESEARCH_BENCHMARKS.md)
+- [Product Requirements](docs/PRODUCT_REQUIREMENTS.md)
+- [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)
 - [Design System](docs/DESIGN_SYSTEM.md)
 - [Screen Layouts](docs/SCREEN_LAYOUTS.md)
 
-## Recommended technical direction
+The specifications describe the broader target product. The implementation and release checklist must remain the source of truth for what is actually shipped.
 
-React + TypeScript + Vite PWA, PostgreSQL/Supabase, authentication, row-level security, IndexedDB for reliable offline capture, and a separate MCP server for future ChatGPT integration. These are implementation recommendations to validate with a small technical spike before committing to the full stack.
+## Development status
 
-## Development order
+The active V1 pull request is [#8: Connect Life Timeline, Memory and Workspace Records V1](https://github.com/gravit225-og/Mission-Os/pull/8).
 
-1. Validate repository, framework, hosting, database, authentication, and offline strategy.
-2. Build the PWA foundation and security model.
-3. Build Quick Capture and Journal first. This is the first daily-use milestone.
-4. Add habits, tasks, focus sessions, and non-punitive rewards.
-5. Add goals, projects, and flexible trackers.
-6. Add reflections, deterministic analytics, and complete export/restore.
-7. Add read-only API/MCP access, then carefully scoped write tools.
-8. Test reliability, privacy, accessibility, and mobile usability.
-
-## First milestone
-
-A working, installable app that lets its owner securely capture, search, edit, and review journal entries, including reliable offline capture and later sync.
-
-See the documentation above for detailed requirements and acceptance criteria.
-
-
-## Dashboard inspiration review
-
-Mission OS adopts a focused Today dashboard with a visible level/XP panel, dismissible Today's Briefing, one Main Mission card with Start Focus and Complete actions, Habits Due Today, Quick Actions, Recent Milestones, and an optional user-controlled Recovery Mode. It does not adopt the reference app's built-in AI assistant, leaderboard, or community features. Optional planning cycles may be explored later without duplicating goals and projects.
-
-
-## Visual design direction
-
-The current direction is Midnight Workshop: graphite dark surfaces, warm rose accent, restrained teal/gold semantic colors, clear typography, and responsive mobile-first layouts. The dashboard uses a level/XP panel, dismissible briefing, Main Mission, Habits Due Today, Quick Actions, and Recent Milestones. See the design system and screen layout specifications.
+It is intentionally still open for review. Do not merge until the owner explicitly approves it.
