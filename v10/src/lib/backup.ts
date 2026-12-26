@@ -134,6 +134,7 @@ export function validateStoredWorkspace<T>(value: unknown): T {
   const sources = payload.sources;
   if (Array.isArray(sources)) {
     const sourceTypes = ['conversation', 'article', 'video', 'paper', 'file', 'other'];
+    const sourceIds = new Set<string>();
     for (const [sourceIndex, source] of sources.entries()) {
       if (!isObjectRecord(source) ||
           typeof source.id !== 'string' || !source.id.trim() ||
@@ -145,6 +146,10 @@ export function validateStoredWorkspace<T>(value: unknown): T {
           !Array.isArray(source.tags) || !source.tags.every(tag => typeof tag === 'string')) {
         throw new Error('Invalid stored Memory source at position ' + sourceIndex);
       }
+      if (sourceIds.has(source.id)) {
+        throw new Error('Duplicate Memory source ID at position ' + sourceIndex);
+      }
+      sourceIds.add(source.id);
     }
   }
 
