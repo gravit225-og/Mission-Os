@@ -6,6 +6,7 @@ const DATABASE_VERSION = 1;
 export type WorkspaceValidator<T> = (value: unknown) => T;
 export type SaveWorkspaceOptions = { preferLocalStorage?: boolean };
 const STORE_NAME = 'workspace';
+const LOCAL_STORAGE_RECOVERY_SUFFIX = '-prefer-local-storage';
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -74,6 +75,29 @@ export async function loadWorkspace<T>(
   readLegacy: () => T,
   validate?: WorkspaceValidator<T>,
 ): Promise<{ value: T; mode: PersistenceMode; recoveredFromIndexedDbError?: boolean }> {
+  // If fallback cleanup previously failed, the mirror is explicitly newer than
+  // the IndexedDB snapshot. Never let that stale primary snapshot win on reload.
+  try {
+    const recoveryKey = key + LOCAL_STORAGE_RECOVERY_SUFFIX;
+    if (localStorage.getItem(recoveryKey) === '1') {
+      const rawMirror = localStorage.getItem(key);
+      if (rawMirror !== null) {
+        const mirror = readLegacy();
+        const value = validate ? validate(mirror) : mirror;
+        try {
+          await writeIndexedDb(key, value);
+          localStorage.removeItem(recoveryKey);
+          return { value, mode: 'indexeddb', recoveredFromIndexedDbError: true };
+        } catch {
+          return { value, mode: 'localStorage', recoveredFromIndexedDbError: true };
+        }
+      }
+      localStorage.removeItem(recoveryKey);
+    }
+  } catch {
+    // Continue through the normal recovery path if the marker cannot be read.
+  }
+
   let invalidIndexedDbSnapshot = false;
   try {
     const db = await openDatabase();
@@ -166,7 +190,16 @@ async function saveWorkspaceNow<T>(key: string, value: T, options: SaveWorkspace
     } catch {
       throw new Error('Could not save this workspace in browser storage. Export a backup before continuing.');
     }
-    try { await removeIndexedDbValue(key); } catch { /* The validated local mirror remains available. */ }
+    try {
+      await removeIndexedDbValue(key);
+    } catch {
+      // Record that the local mirror is newer so it wins on the next launch.
+      try {
+        localStorage.setItem(key + LOCAL_STORAGE_RECOVERY_SUFFIX, '1');
+      } catch {
+        throw new Error('Workspace was copied to local storage, but recovery could not be marked safely. Export a backup before continuing.');
+      }
+    }
     return 'localStorage';
   }
 }
