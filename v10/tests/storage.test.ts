@@ -41,6 +41,39 @@ async function deleteTestDatabase() {
 beforeEach(async () => {
   localStorage.clear();
   await deleteTestDatabase();
+
+  it('prefers the newer localStorage mirror when stale IndexedDB cleanup fails, then repairs IndexedDB', async () => {
+    const original = { tasks: [{ id: 'old-primary' }], pages: [] };
+    const newer = { tasks: [{ id: 'new-fallback' }], pages: [] };
+    await saveWorkspace('workspace', original);
+
+    const putSpy = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new Error('Simulated IndexedDB write failure');
+    });
+    const deleteSpy = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+      throw new Error('Simulated IndexedDB cleanup failure');
+    });
+
+    try {
+      await expect(saveWorkspace('workspace', newer)).resolves.toBe('localStorage');
+    } finally {
+      putSpy.mockRestore();
+      deleteSpy.mockRestore();
+    }
+
+    expect(JSON.parse(localStorage.getItem('workspace')!)).toEqual(newer);
+    expect(localStorage.getItem('workspace-prefer-local-storage')).toBe('1');
+    expect(await readIndexedDb('workspace')).toEqual(original);
+
+    const recovered = await loadWorkspace('workspace', () => readLegacy('workspace'));
+
+    expect(recovered.value).toEqual(newer);
+    expect(recovered.mode).toBe('indexeddb');
+    expect(recovered.recoveredFromIndexedDbError).toBe(true);
+    expect(await readIndexedDb('workspace')).toEqual(newer);
+    expect(localStorage.getItem('workspace-prefer-local-storage')).toBeNull();
+  });
+
 });
 
 afterEach(() => {
