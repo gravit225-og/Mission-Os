@@ -7,7 +7,7 @@ This checklist is a release gate, not a claim that every item has passed.
 - [x] TypeScript project build (tsc -b)
 - [x] Vite production bundle build
 - [x] GitHub Actions workflow on the V10 feature branch
-- [x] Automated unit/component test suite (64 tests passed across 6 files)
+- [x] Automated unit/component test suite (baseline 64 tests across 6 files; Sprint 3 adds a stale-snapshot recovery regression test)
 - [x] Browser end-to-end test suite (42 desktop/mobile tests passed)
 - [x] Dependency vulnerability review (npm audit: 0 vulnerabilities on the tested commit)
 
@@ -35,12 +35,19 @@ These checks establish automated coverage only. They do not replace the manual d
 
 ## Reproducible dependency installation
 
-- [ ] Generate and commit `v10/package-lock.json` from the reviewed dependency tree.
-- [ ] Change CI installation from `npm install` to `npm ci` after the lockfile is committed.
-- [ ] Verify a clean install, production build, unit suite and browser suite from the committed lockfile.
-- [ ] Confirm the enforced dependency audit passes against that exact locked tree.
+- [x] Commit `v10/package-lock.json` (lockfile version 3).
+- [x] Use `npm ci` in CI and deployment workflows.
+- [x] Verify clean installation, production build, unit suite and browser suite from the committed lockfile.
+- [x] Enforce the dependency audit in CI against the locked dependency tree.
 
-The current CI audit is being hardened to fail on reported vulnerabilities or audit-command errors. Until the lockfile is committed and CI uses `npm ci`, dependency installation is not fully reproducible.
+Sprint 2 completed these reproducibility requirements. The exact workflow run evidence is recorded in the Sprint 2 release notes and GitHub Actions history.
+
+## Sprint 3 reliability audit (27 December 2026)
+
+- [x] Reproduced and fixed a stale-snapshot recovery edge case: when an IndexedDB write and subsequent stale-record cleanup both fail, the newer localStorage mirror is now marked as authoritative for the next launch.
+- [x] Added a regression test that simulates both failures, reload recovery, and repair of IndexedDB from the newer mirror.
+- [ ] Re-run the complete unit, type-check, production build and desktop/mobile E2E suites on this Sprint 3 branch before merge.
+- [ ] Complete the manual Android installed-PWA acceptance pass below. Automated browser tests do not substitute for this device check.
 
 ## Manual browser acceptance tests
 
