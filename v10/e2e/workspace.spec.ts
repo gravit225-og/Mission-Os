@@ -795,3 +795,32 @@ test('rejects an invalid Memory source backup without replacing the workspace', 
   await expect(page.locator('.mission-list-main').getByText('Keep workspace after invalid source restore', { exact: true })).toBeVisible();
 });
 
+
+
+test('workspace switch and notifications controls open useful panels', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+
+  await page.getByRole('button', { name: /My Workspace/ }).click();
+  await expect(page.getByText('V1 supports one local workspace.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: /Open settings & data/ }).click();
+  await expect(page.getByRole('heading', { name: 'Settings & data' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Due missions: 0' }).click();
+  await expect(page.getByText(/No open missions are due today or overdue/)).toBeVisible();
+});
+
+test('project card action opens the project workspace', async ({ page }) => {
+  await page.goto('/');
+  await waitForWorkspaceReady(page);
+  await openNavigation(page);
+  await page.getByRole('complementary').getByRole('button', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByLabel('Name').fill('E2E project action check');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: 'E2E project action check' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open E2E project action check project details' }).click();
+  await expect(page.getByRole('heading', { name: 'E2E project action check', level: 1 })).toBeVisible();
+  await expect(page.getByText('Project missions')).toBeVisible();
+});
