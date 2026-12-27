@@ -251,3 +251,23 @@
 @media(max-width:640px){.workspace-record-row{flex-wrap:wrap}.workspace-record-open{flex-wrap:wrap}.workspace-record-open small{margin-left:26px}.workspace-record-action{margin-left:auto}}
 
 .goal-title-link{display:block;width:100%;padding:0;margin:12px 0 7px;border:0;background:transparent;color:var(--text);font:700 18px 'Space Grotesk';text-align:left;cursor:pointer}.goal-title-link:hover{color:var(--accent)}
+
+
+/* Functional workspace and notification controls */
+.workspace-switch-wrap,.notification-wrap{position:relative}
+.workspace-info-panel,.notification-panel{position:absolute;z-index:40;background:#202125;border:1px solid #3a3b40;border-radius:10px;padding:12px;box-shadow:0 18px 50px #0009}
+.workspace-info-panel{top:48px;left:0;right:0}
+.workspace-info-panel>b,.notification-panel-head>b{font-size:11px}
+.workspace-info-panel p,.workspace-info-panel>small{display:block;font-size:10px;line-height:1.5;color:var(--muted);margin:7px 0}
+.workspace-info-panel .inline-link{margin-top:8px}
+.notification-panel{top:42px;right:0;width:290px;max-width:min(290px,88vw)}
+.notification-panel-head{display:flex;align-items:center;justify-content:space-between;padding:0 2px 8px;border-bottom:1px solid var(--line)}
+.notification-item{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;padding:10px 7px;border:0;border-bottom:1px solid #2b2c31;background:transparent;border-radius:6px;text-align:left}
+.notification-item:hover{background:#2b2c31}
+.notification-item>span{font-size:11px;color:var(--text)}
+.notification-item>small,.notification-more{font-size:9px;color:var(--muted)}
+.notification-empty{font-size:10px;line-height:1.5;color:var(--muted);padding:8px 2px}
+.notification-more{display:block;padding:8px 4px 2px}
+.notification-trigger{position:relative}
+.notification-count{position:absolute;top:0;right:0;min-width:15px;height:15px;padding:0 3px;border-radius:10px;background:var(--accent);color:#201715;font-size:8px;font-weight:700;display:grid;place-items:center}
+@media(max-width:760px){.top-actions>.notification-wrap{display:block}.notification-panel{right:-40px}}
