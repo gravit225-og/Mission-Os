@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install
+          cache: npm
+          cache-dependency-path: v10/package-lock.json
+      - run: npm ci
       - name: Enforce dependency audit
         run: |
           audit_status=0
