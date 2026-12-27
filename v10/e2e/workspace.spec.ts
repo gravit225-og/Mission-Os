@@ -800,6 +800,7 @@ test('rejects an invalid Memory source backup without replacing the workspace', 
 test('workspace switch and notifications controls open useful panels', async ({ page }) => {
   await page.goto('/');
   await waitForWorkspaceReady(page);
+  await openNavigation(page);
 
   await page.getByRole('button', { name: /My Workspace/ }).click();
   await expect(page.getByText('V1 supports one local workspace.', { exact: false })).toBeVisible();
